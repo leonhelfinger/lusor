@@ -10,8 +10,9 @@ bundle_id: com.apple.Preferences
 # Settings
 
 ## Both platforms
-- Read a known page without changing anything with `phone_scrape`, and reach a page with `phone_goto`. Both name each row by the words on screen, so the route differs by platform: `phone_scrape({url: "app://settings/general/about"})` on an iPhone, `phone_goto({route: ["About phone"]})` on Android.
-- Row names differ by maker and OS version. When a row is not on screen, scroll the whole list or use the Settings search before deciding it is missing.
+- Reach a known page with `phone_goto`; it names each row by the words on screen, so the route differs by platform: `phone_goto({route: ["General", "About"]})` on an iPhone, `phone_goto({route: ["About phone"]})` on Android.
+- `phone_scrape` reads a page without changing anything, but it needs a screen-reading session with screenshots (`--read hybrid` or `screen`); in a tree-only session it is refused, so use `phone_goto` and read the screen it returns. When screenshots are available, `phone_scrape({url: "app://settings/general/about"})` reads the page on an iPhone.
+- Row names differ by maker and OS version. On iOS 27 the display page is **Appearance** (older iOS versions call it **Display & Brightness**), and Dark/Light appearance sits inside Appearance. When a row is not on screen, read the screen or scroll the whole list before deciding it is missing; if `phone_goto` reports a name is not on the screen, its error lists the navigation rows that are there, so use one of those names instead of repeating the old one.
 - A switch's state is the answer to "is X on". Read it from the switch, not from the row's subtitle, and confirm it again after you toggle it.
 - Change only the setting the task names. Leave every other switch, slider and picker as it is.
 
@@ -25,7 +26,8 @@ bundle_id: com.apple.Preferences
 - Some pages open a confirm dialog (Forget network, Reset, Clear storage). Treat them as changes. Only confirm when the task asks for exactly that change.
 
 ## iPhone
-- The main list comes in groups, top to bottom: the Apple Account card; Wi-Fi, Bluetooth, Cellular and Battery; General, Accessibility, Camera, Display & Brightness and the other device pages; Notifications, Sounds & Haptics, Focus and Screen Time; Face ID & Passcode and Privacy & Security; then Apple services such as Wallet & Apple Pay.
+- The main list comes in groups, top to bottom: the Apple Account card; Wi-Fi, Bluetooth, Cellular and Battery; General, Accessibility, Camera, Appearance (called Display & Brightness on older iOS) and the other device pages; Notifications, Sounds & Haptics, Focus and Screen Time; Face ID & Passcode and Privacy & Security; then Apple services such as Wallet & Apple Pay.
+- Appearance holds the Dark and Light choices as rows, with a checkmark on the selected one, plus an Automatic switch. For a plain Dark or Light request, tap the Dark or Light row (the label includes the time, for example "09:41, Dark"); do not toggle Automatic, and read the checkmark back to confirm.
 - On iOS 18 and later, each installed app's settings are under Apps, the last row of the main list. Older versions list the apps themselves at the bottom of the main list.
 - The search field is at the top of the main list. If it is hidden, scroll the list down from the top until it shows.
 - General > About shows the model, iOS version, serial number and storage totals. General > Software Update shows the update status. General > iPhone Storage lists apps by size.

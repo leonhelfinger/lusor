@@ -48,10 +48,10 @@ describe("mobile-use prompt snippets and device tool descriptions", () => {
 
   test("TOOL_SNIPPETS.codemode documents flat phone.* verbs and omits Playwright APIs", () => {
     for (const token of [
-      "phone.open(",
+      "phone.goto(",
       "phone.tap(",
       "phone.text(",
-      "Verbs on `phone`: snapshot, screenshot, tap, longTap, type, press, back, home, scroll, swipe, open, wait, text, visible, count, scrape and crawl.",
+      "Verbs on `phone`: snapshot, screenshot, tap, longTap, type, press, back, home, scroll, swipe, open, goto, wait, text, visible, count, scrape and crawl.",
       "StaleRefError",
       "{id, index?}",
       "{res, index?}",
