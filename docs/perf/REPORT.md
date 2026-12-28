@@ -1,6 +1,6 @@
 # Latency optimization report — open-source local runner
 
-**Date:** 2026-12-28 · **Branch:** `perf/latency-speedup` (local only; not pushed) · **Status:** implementation + microbenchmark + live DeepSeek A/B complete
+**Date:** 2026-12-28 · **Branch:** `perf/latency-speedup` (PR #155) · **Status:** Android + iOS Simulator implementation, microbenchmarks and live DeepSeek A/B complete
 
 ## Summary
 
@@ -12,9 +12,10 @@ This branch adds opt-in latency tracing, a reproducible measurement harness (ext
 - A scripted-model end-to-end agent loop with 6.4 s of fixed simulated model latency falls from **19.07 s to 9.21 s** (2.07×), with both arms succeeding.
 - Android screen-read block elision removes 8 earlier reads (24,912 characters) in a 10-snapshot scripted agent run.
 - **Live DeepSeek final confirmation (19 valid tasks, 38 runs, 1 rep):** baseline **16/19** vs treatment **18/19** success; no task success regression; paired geometric-mean speedup **1.77× (95% CI 1.45–2.32×)**, median **1.55×**, 19/19 tasks faster, suite-total 2.08×; all harness guardrails pass.
-- All tests pass: **153 local + 274 agent-service**; Android engine DEX and APK debug builds succeed.
+- All tests pass (see Tests below); Android engine DEX and APK debug builds succeed.
+- **iOS Simulator extension (this update):** long replacement typing (200 chars) **4,307 ms → 1,610 ms (2.68×)**; state/screenshot/tap latency unchanged. Live DeepSeek suite (7 tasks × 2 arms × 2 reps): **28/28 success**, no regressions, paired wall speedup **1.21× (95% CI 0.94–1.61×)** with high model-step variance; fixed-action scripts are neutral (0.96× and 1.00×). See [IOS.md](IOS.md) for scope and limitations.
 
-**Scope caveat:** every number above is for the **open-source local runner** on an emulator, not Lusor's production harness or AndroidWorld. The production-run analysis (published 2026-11-09 data) is directional evidence only.
+**Scope caveat:** every number above is for the **open-source local runner** on an Android emulator or iOS Simulator, not Lusor's production harness, AndroidWorld or the production iOS harness. The production-run analysis (published 2026-11-09 data) is directional evidence only.
 
 ## Changes on `perf/latency-speedup`
 
@@ -30,13 +31,25 @@ This branch adds opt-in latency tracing, a reproducible measurement harness (ext
 | `7606d7f` | `perf: overlap startup lock check and first screen read` |
 | `826afc0` | `feat: add opt-in persistent Android engine driver` |
 | `b676140`, `6b02c7e` | `docs: baseline, preliminary results and scripted-model harness results` |
+| (iOS update) | `perf(ios): add paste-based typing and settle-aware reads` — paste for 80+ char replacements, WDA settle metric, tests, docs; results in [IOS.md](IOS.md) |
 
 The persistent engine driver is opt-in: set `LUSOR_ANDROID_ENGINE=1` and optionally `LUSOR_ANDROID_ENGINE_DEX=<path to classes.dex>`; otherwise behavior is unchanged. It only handles tree captures and falls back to `AdbDriver` on any failure.
+
+## iOS Simulator extension
+
+This update also exercises and optimizes the open-source local iOS path on an **iPhone 18 Pro Simulator (iOS 27.2)** with the `apps/ios-wda` runner:
+
+- **Long replacement typing (80+ chars):** the agent requests `paste: true`; the runner selects the field text and replaces it with one pasteboard paste instead of per-character typing. A 200-character clear+type action falls from **4,307 ms to 1,610 ms (2.68×)** in 3-rep deterministic runs (`ios-micro-typing-20261228`); all read-backs matched. 60-character typing is unchanged (1.02×) and stays on the keyboard path.
+- **Settle-driven post-action reads:** tree reads ask the runner to wait for the app to be idle (`settle: true`, 1.2 s bound) and report `metrics.settle`; when settled, the agent skips the fixed 1 s post-action delay. Warm state reads (~106 ms), screenshots (~78 ms) and raw navigation taps (~318 ms) are otherwise unchanged.
+- **Live DeepSeek A/B (7 tasks, 2 reps, 28 runs; `ios-live-20261228`):** baseline **14/14** and treatment **14/14** success; paired wall speedup **1.21× geomean (95% CI 0.94–1.61×)**, median 0.98×, 50% of pairs faster, suite-total **1.23×**; no regression. Per-call `phone_tap` medians were **1,537 ms → 803 ms**. Model step-count variance is large (e.g. one task 0.71× then 3.93× across reps), so this is directional, not a significant end-to-end claim.
+- **Scripted fixed-action check (`ios-scripted-20261228`):** Settings dark toggle **0.96×**, Reminders create **1.00×**, 3/3 success each — these short codemode sequences show no speedup. The reliable iOS win is long text entry; the live suite shows no regression and a positive but noisy end-to-end direction.
+- Full detail, per-task table, trace notes and limitations: [IOS.md](IOS.md). iOS harness scripts and raw artifacts live outside this repository in `benchmarks/local/ios_microbench.py`, `ios_scripted.py`, `ios_suite.py`, `lib/ios_*` and `results/ios-*`.
 
 ## Evidence map
 
 - Production trace analysis: [BASELINE.md](BASELINE.md) (verified breakdown of the 116-task published run).
 - Microbenchmark baseline + treatment spot checks: [BASELINE.md](BASELINE.md), [RESULTS.md](RESULTS.md).
+- iOS Simulator microbenchmarks, live A/B and scripted checks: [IOS.md](IOS.md).
 - Scripted-model harness validation (fixed trajectory, synthetic 1.6 s latency, not a real model): [RESULTS.md](RESULTS.md).
 - Raw benchmark artifacts live outside the repository in the project workspace: `benchmarks/local/results/`.
 - Research memos and the 23-task protocol live outside the repository in the project workspace: `research/`.
@@ -51,10 +64,10 @@ The persistent engine driver is opt-in: set `LUSOR_ANDROID_ENGINE=1` and optiona
 
 ## Limitations and next steps
 
-- Scope is the **open-source local runner on a Pixel 6 Android 14 emulator**; results do not establish production AndroidWorld speedups. The production-facing recommendations (map_app cache/precompute, thinking/round-trip policy, hosted polling) remain proposals justified by the published trace analysis and local prototypes.
+- Scope is the **open-source local runner on a Pixel 6 Android 14 emulator** and an **iPhone 18 Pro Simulator (iOS 27.2)**; results do not establish production AndroidWorld/iOS-harness speedups. The iOS live suite is small (7 tasks, R=2) and model-step-dominated; its paired CI crosses 1.0. The iOS fixed-action scripts and 60-char typing are neutral; long (200-char) typing is the clear iOS microbenchmark win. The production-facing recommendations (map_app cache/precompute, thinking/round-trip policy, hosted polling) remain proposals justified by the published trace analysis and local prototypes.
 - One repetition per task in the final confirmation; MDE is large (~42% for this spread), so individual task ratios and small effects are noisy. Observed effects are much larger than the MDE. A larger R=3/R=5 run would tighten CIs but was not completed here.
 - The mock/scripted checks are harness tests only and are not included in model-accuracy claims.
-- Next production candidates: port the persistent capture engine and fast typing default paths, cache/precompute `map_app`, codemode-first turn policy, and a cache-preserving thinking-effort A/B on a fixed task policy.
+- Next production candidates: port the persistent capture engine and fast typing default paths, cache/precompute `map_app`, codemode-first turn policy, a cache-preserving thinking-effort A/B on a fixed task policy, and a physical-iPhone validation of iOS paste/settle (Simulator only so far).
 
 ## Reproduce
 

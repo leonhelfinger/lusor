@@ -97,3 +97,14 @@ Raw runs: `benchmarks/local/results/micro-baseline-20261228/`, `micro-treatment-
 - Run deterministic validation + Tier 2 pilot baseline vs treatment (`--reps 1` then dev/final) once `DEEPSEEK_API_KEY` is available in the workspace `.env`.
 - If any behavioral change regresses task success, revert it or gate it.
 - Final interleaved A/B, full results, limitations, and application-oriented report.
+
+
+## iOS Simulator (iPhone 18 Pro, iOS 27.2) — separate from the Android results above
+
+Full report: [IOS.md](IOS.md). Raw runs: `benchmarks/local/results/ios-micro-20261228/`, `ios-micro-typing-20261228/`, `ios-scripted-20261228/`, `ios-live-20261228/`.
+
+**Tier 1 microbenchmarks (3 reps, no model):** 200-character clear+type **4,307 → 1,610 ms (2.68×)**, all read-backs verified; 60-character typing 1,616 → 1,589 ms (1.02×, below paste threshold); state read 110 → 106 ms; screenshot 81 → 78 ms; tap navigation 318 → 318 ms; `devices` startup 172 → 185 ms (noise).
+
+**Live DeepSeek A/B (7 tasks × 2 arms × 2 reps, 28 runs):** **28/28 success (14/14 each arm)**, zero regressions/harness errors/timeouts; paired wall geometric-mean **1.21× (95% CI 0.94–1.61×)**, median 0.98×, 50% of pairs faster, suite-total **1.23×**, sign-flip p=0.21. Median completed wall 16.3 s → 8.8 s. Model step-count variance dominates several pairs (I03: 0.71× and 3.93×; I07: 2.59× and 0.67×). Per-tool trace medians: `phone_tap` 1,537 → 803 ms; `phone_type` 2,986 → 2,742 ms; `phone_snapshot` 130 → 126 ms.
+
+**Scripted fixed-action check (3 reps):** Settings dark toggle 2,993 → 3,124 ms (0.96×); Reminders long title 7,508 → 7,491 ms (1.00×); both 3/3 success. No scripted speedup on short codemode sequences; the clear iOS win is long text entry, and the live suite shows no regression with a noisy positive direction.
