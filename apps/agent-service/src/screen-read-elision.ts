@@ -17,6 +17,13 @@ export interface ElisionResult {
 
 interface Span { message: number; part: number; start: number; end: number }
 
+interface AndroidScreen {
+  seq?: number;
+  app?: string;
+  title?: string;
+  elements?: Array<{ type?: unknown; text?: unknown; desc?: unknown; value?: unknown; res?: unknown }>;
+}
+
 function appAndTitle(body: string): string {
   const open = body.indexOf("{");
   const close = body.indexOf("\n\n<accessibility_tree>");
@@ -69,6 +76,69 @@ function unquote(raw: string): string {
 }
 
 const ROW = "—";
+
+function androidScreenAt(text: string, start: number): { end: number; screen: AndroidScreen } | undefined {
+  let depth = 0;
+  let inString = false;
+  let escaped = false;
+  for (let i = start; i < text.length; i++) {
+    const ch = text[i]!;
+    if (inString) {
+      if (escaped) escaped = false;
+      else if (ch === "\\") escaped = true;
+      else if (ch === '"') inString = false;
+      continue;
+    }
+    if (ch === '"') { inString = true; continue; }
+    if (ch === "{") depth++;
+    else if (ch === "}") {
+      depth--;
+      if (depth !== 0) continue;
+      try {
+        const parsed = JSON.parse(text.slice(start, i + 1)) as AndroidScreen;
+        if (!Array.isArray(parsed.elements) || !parsed.elements.every((el) => el && typeof el === "object" && typeof el.type === "string")) {
+          return undefined;
+        }
+        return { end: i + 1, screen: parsed };
+      } catch {
+        return undefined;
+      }
+    }
+  }
+  return undefined;
+}
+
+function androidSpansIn(text: string): Array<[number, number]> {
+  const out: Array<[number, number]> = [];
+  const starts = /\{(?="(?:seq|app|title|elements)":)/g;
+  for (const match of text.matchAll(starts)) {
+    const start = match.index!;
+    if (out.some(([a, b]) => start >= a && start < b)) continue;
+    const found = androidScreenAt(text, start);
+    if (found) out.push([start, found.end]);
+  }
+  return out;
+}
+
+function androidStub(block: string): string {
+  const screen = JSON.parse(block.trim()) as AndroidScreen;
+  const name = [screen.app, screen.title].filter((v) => typeof v === "string" && v.trim()).join("/") || "unknown screen";
+  const seen = new Set<string>();
+  const texts: string[] = [];
+  for (const el of screen.elements ?? []) {
+    for (const key of ["text", "desc", "value"] as const) {
+      const value = el[key];
+      if (typeof value !== "string") continue;
+      const text = value.replace(/\s+/g, " ").trim();
+      if (!text || seen.has(text)) continue;
+      seen.add(text);
+      texts.push(text);
+    }
+  }
+  const visible = texts.join(" · ");
+  const head = `[earlier screen read elided: ${name}, ${screen.elements?.length ?? 0} elements; its refs and boxes are stale, use the latest read`;
+  return visible ? `${head}. Visible text:]\n${visible.slice(0, 4000)}` : `${head}]`;
+}
 
 function digest(block: string): { elements: number; text: string } {
   const items: Array<{ depth: number; text: string | null }> = [];
@@ -147,12 +217,15 @@ export function elideScreenReads(
   }
   const spans: Span[] = [];
   for (let m = 0; m < messages.length; m++) {
-    const msg = messages[m] as { role?: string; content?: unknown };
+    const msg = messages[m] as { role?: string; content?: unknown; toolName?: string };
     if (msg.role !== "toolResult" || !Array.isArray(msg.content)) continue;
+    const screenJsonTool = typeof msg.toolName === "string" && /^(?:phone_|device_|codemode$)/.test(msg.toolName);
     for (let p = 0; p < msg.content.length; p++) {
       const part = msg.content[p] as { type?: string; text?: unknown };
       if (part.type !== "text" || typeof part.text !== "string") continue;
-      for (const [start, end] of spansIn(part.text)) spans.push({ message: m, part: p, start, end });
+      const found = spansIn(part.text);
+      if (screenJsonTool) found.push(...androidSpansIn(part.text));
+      for (const [start, end] of found.sort((x, y) => x[0] - y[0])) spans.push({ message: m, part: p, start, end });
     }
   }
   const pending = spans.filter((s) => s.message > lastAssistant).length;
@@ -174,7 +247,8 @@ export function elideScreenReads(
     for (const [p, ps] of byPart) {
       let text = content[p]!.text as string;
       for (const s of ps.sort((a, b) => b.start - a.start)) {
-        const replacement = stub(text.slice(s.start, s.end));
+        const block = text.slice(s.start, s.end);
+        const replacement = block.trimStart().startsWith("{") ? androidStub(block) : stub(block);
         charsSaved += s.end - s.start - replacement.length;
         text = text.slice(0, s.start) + replacement + text.slice(s.end);
       }
