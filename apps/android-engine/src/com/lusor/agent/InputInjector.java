@@ -362,8 +362,8 @@ final class InputInjector {
         return typeText(text, true, false);
     }
 
-    private static final long PLAIN_KEY_DELAY_MS = 20;
-    private static final long PLAIN_SHIFT_STEP_MS = 4;
+    private static final long PLAIN_KEY_DELAY_MS = 10;
+    private static final long PLAIN_SHIFT_STEP_MS = 2;
     private static final long PLAIN_TYPE_BUDGET_MS = 4_000;
     private static final long CLIPBOARD_PASTE_DELAY_MS = 20;
 

@@ -497,6 +497,26 @@ public final class EngineController {
                 LocalEngineBridge.rememberSecret(text);
             }
             try {
+                // Accessibility ACTION_SET_TEXT replaces the whole field in one
+                // call and is much faster than DEX's per-key event injection.
+                // Only replace-style typing takes this path: if it fails after a
+                // partial edit, the DEX fallback with clear=true still replaces
+                // the field safely.
+                RuntimeException accessibilityTypeFailure = null;
+                if (!secret && clear && a11y.isConnected()) {
+                    try {
+                        int delivered = a11y.type(text, true, false, admission);
+                        JSONObject resp = new JSONObject();
+                        resp.put("ok", true);
+                        resp.put("op", "type");
+                        resp.put("mode", "accessibility");
+                        resp.put("injected", delivered);
+                        resp.put("expected", text == null ? 0 : text.length());
+                        return resp;
+                    } catch (RuntimeException firstAccessibilityFailure) {
+                        accessibilityTypeFailure = firstAccessibilityFailure;
+                    }
+                }
                 if (dex.isConnected()) {
                     if (clear) {
                         LocalEngineBridge.validateDexTypeText(text);
@@ -524,6 +544,7 @@ public final class EngineController {
                     }
                 }
                 MutationGate.checkAdmitted(admission);
+                if (accessibilityTypeFailure != null) throw accessibilityTypeFailure;
                 int delivered = a11y.type(text, clear, secret, admission);
                 JSONObject resp = new JSONObject();
                 resp.put("ok", true);
