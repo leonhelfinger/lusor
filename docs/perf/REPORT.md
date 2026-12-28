@@ -74,4 +74,4 @@ python3 microbench.py run --cells M2 --n 10 \
   --reset-mode snapshot --snapshot clean --out-dir results --run-id pilot-live
 ```
 
-All product changes are local commits on `perf/latency-speedup`; nothing was pushed and Lusor was not contacted.
+All product changes are on `perf/latency-speedup`. The external benchmark harness, raw traces, and full pilot/confirmation artifacts are available separately from the working workspace; this repository carries the product changes, tests, and summary docs.

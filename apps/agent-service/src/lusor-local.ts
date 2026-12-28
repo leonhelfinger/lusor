@@ -30,23 +30,23 @@ iPhone over WebDriverAgent.
 Usage:
   lusor-local devices [--wda-url <url>]
   lusor-local run "<task>" [--device <serial>] [--wda-url <url>] [--read tree|hybrid|screen] [--lang en|ko] [--skill <path>]
-                  [--record] [--artifacts <dir>] [--model <id>]
+                  [--record] [--artifacts <dir>] [--model <id>] [--trace <file>]
   lusor-local scrape <app://address> [--device <serial>] [--wda-url <url>] [--formats markdown,screenshot]
-                     [--read tree|hybrid|screen] [--max-screens <1-${SCRAPE_MAX_SCREENS_LIMIT}>] [--record] [--artifacts <dir>] [--model <id>]
+                     [--read tree|hybrid|screen] [--max-screens <1-${SCRAPE_MAX_SCREENS_LIMIT}>] [--record] [--artifacts <dir>] [--model <id>] [--trace <file>]
   lusor-local scrape <app://tiktok|instagram/reels|youtube/shorts> --formats video
                      [--max-seconds <${MAX_SECONDS_MIN}-${MAX_SECONDS_LIMIT}>] [--prompt <text>] [--device <serial>] [--wda-url <url>]
                      [--record] [--artifacts <dir>]
   lusor-local crawl <app://address> [--device <serial>] [--formats markdown] [--read tree]
-                    [--limit <n>] [--max-depth <0-${CRAWL_DEPTH_MAX}>] [--record] [--artifacts <dir>] [--model <id>]
+                    [--limit <n>] [--max-depth <0-${CRAWL_DEPTH_MAX}>] [--record] [--artifacts <dir>] [--model <id>] [--trace <file>]
   lusor-local crawl <app://tiktok|instagram/reels|youtube/shorts> --formats video [--limit <n>]
                     [--max-seconds <${MAX_SECONDS_MIN}-${MAX_SECONDS_LIMIT}>] [--prompt <text>] [--device <serial>] [--wda-url <url>]
                     [--record] [--artifacts <dir>]
   lusor-local interact [<address>] --direct <json> | --code <js> | --code-file <path|-> | --prompt <text> [--formats markdown,screenshot|video]
                        [--max-seconds <${MAX_SECONDS_MIN}-${MAX_SECONDS_LIMIT}>] [--video-prompt <text>] [--read tree|hybrid|screen] [--lang en|ko]
-                       [--fresh-launch] [--device <serial>] [--wda-url <url>] [--record] [--artifacts <dir>] [--model <id>]
+                       [--fresh-launch] [--device <serial>] [--wda-url <url>] [--record] [--artifacts <dir>] [--model <id>] [--trace <file>]
   lusor-local interact --id <id> --direct <json> | --code <js> | --code-file <path|-> | --prompt <text> [--formats markdown,screenshot|video]
                        [--max-seconds <${MAX_SECONDS_MIN}-${MAX_SECONDS_LIMIT}>] [--video-prompt <text>] [--read tree|hybrid|screen] [--lang en|ko]
-                       [--artifacts <dir>] [--model <id>]
+                       [--artifacts <dir>] [--model <id>] [--trace <file>]
   lusor-local interact --id <id> --stop [--artifacts <dir>]
 
 devices prints a JSON array of the phones it finds: the Android phones adb lists, and an iPhone
@@ -76,6 +76,9 @@ is uploaded. On an iPhone, --record takes the runner's own H.264 stream from the
 ReplayKit Broadcast on port 9300 with the app's audio on 9301, else the screenshot stream on 9302,
 else screenshots. When a forward reaches the runner, forward those ports too (iproxy 9300 9300).
 LUSOR_WDA_VIDEO_PORT, LUSOR_WDA_AUDIO_PORT and LUSOR_WDA_SCREENSHOT_VIDEO_PORT name other ports.
+--trace <file> appends a JSONL latency trace for this run: phase timings, model token counts,
+guard and settle waits, and adb command timings. Tracing is off unless this flag or
+LUSOR_BENCH_TRACE is set. The trace records metadata only, never screen text, typed values or secrets.
 scrape --formats video watches one video of a feed app: it opens the app, records a clip of the
 video on screen for --max-seconds (default 15), reads the clip's frames with your own vision model
 and transcribes its sound with your own Whisper-compatible transcriber. crawl --formats video watches
