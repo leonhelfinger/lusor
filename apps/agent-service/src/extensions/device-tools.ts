@@ -44,7 +44,7 @@ const DEVICE_WAIT_POLL_MS = 700;
 const DEVICE_HINT_MS = 2_000;
 /** How many navigation rows a failed goto offers as candidates for a renamed or moved target. */
 const GOTO_CANDIDATE_ROWS_MAX = 12;
-/** How long goto's one auto-scroll pass may spend looking for a missing row before it reports what is on screen. */
+/** How long goto's one auto-scroll pass may spend looking for a missing row before it reports what is on screen; a smaller explicit timeout still bounds it. */
 const GOTO_SCROLL_BUDGET_MAX_MS = 3_000;
 const GOTO_SCROLL_BUDGET_MIN_MS = 1_200;
 const GOTO_SCROLL_DEADLINE_MARGIN_MS = 700;
@@ -3567,8 +3567,10 @@ export class DeviceRun {
         if (!scrolled && (offScreen || stable || this.now() - t0 >= DEVICE_HINT_MS)) {
           scrolled = true;
           const elapsed = this.now() - t0;
+          // Default searches keep the 3 s report budget; an explicit longer timeout also gets a longer scan.
+          const scrollCap = Math.max(GOTO_SCROLL_BUDGET_MAX_MS, Math.floor(timeout * 0.6));
           const scrollBudget = Math.max(GOTO_SCROLL_BUDGET_MIN_MS,
-            Math.min(GOTO_SCROLL_BUDGET_MAX_MS, timeout - elapsed - GOTO_SCROLL_DEADLINE_MARGIN_MS));
+            Math.min(scrollCap, timeout - elapsed - GOTO_SCROLL_DEADLINE_MARGIN_MS));
           const sc = await this.scrollFor(sel, find, ctx, el, this.now() + scrollBudget, probe);
           scrolls = sc.scrolls;
           if (sc.res.why === "found") {

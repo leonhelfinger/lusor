@@ -138,7 +138,7 @@ describe("matching a preloaded skill to the turn", () => {
     const catalog = loadAppSkillCatalog(JSON.stringify([path.join(repoSkills, "settings/SKILL.md")]), "ios");
     const match = matchAppSkill(catalog, { appId: "com.apple.Preferences", appName: "Settings", task: "Turn on Dark Mode" });
     expect(match?.name).toBe("settings");
-    expect(match?.text).toContain("On iOS 27 the display page is **Appearance**");
+    expect(match?.text).toContain("**Appearance** on some iOS 27 builds and **Display & Brightness** on others");
     expect(match?.text).toContain('phone_goto({route: ["General", "About"]})');
     expect(match?.text).toContain("phone_scrape` reads a page without changing anything, but it needs a screen-reading session");
     expect(match?.text).toContain("its error lists the navigation rows that are there");
