@@ -101,7 +101,7 @@ Raw runs: `benchmarks/local/results/micro-baseline-20261228/`, `micro-treatment-
 
 ## iOS Simulator (iPhone 18 Pro, iOS 27.2) and physical iPhone (iPhone 16 Pro, iOS 27.2.1) — separate from the Android results above
 
-Full report: [IOS.md](IOS.md). Raw runs: `ios-micro-20261228/`, `ios-micro-typing-fast-20261228/`, `ios-scripted-fast-20261228/`, `ios-live-fast2-20261228/` (plus earlier `ios-live-20261228/`, `ios-live-fast-20261228/`), `ios-device-fast-micro-20261228/`, `ios-device-20261228/`, `ios-device-fast-20261228/` under `benchmarks/local/results/`.
+Full report: [IOS.md](IOS.md). Raw runs: `ios-micro-20261228/`, `ios-micro-typing-fast-20261228/`, `ios-scripted-fast-20261228/`, `ios-live-roundtrips-20261228/`, `ios-live-roundtrips-inc-20261228/`, `ios-live-fast2-20261228/` (plus earlier `ios-live-20261228/`, `ios-live-fast-20261228/`), `ios-device-fast-micro-20261228/`, `ios-device-20261228/`, `ios-device-fast-20261228/`, `ios-device-roundtrips-inc-20261228/` under `benchmarks/local/results/`.
 
 **Tier 1 microbenchmarks, Simulator (3 reps, no model):** fast typing at 700 chars/s — 60 chars **1,621 → 672 ms (2.41×)**, 200 chars **4,303 → 1,340 ms (3.21×)**, all read-backs verified; 280+ chars auto-paste on Simulator; state read 110 → 106 ms, screenshot 81 → 78 ms, tap 318 → 318 ms, startup 172 → 185 ms (noise).
 
@@ -109,6 +109,12 @@ Full report: [IOS.md](IOS.md). Raw runs: `ios-micro-20261228/`, `ios-micro-typin
 
 **Simulator live DeepSeek A/B (7 tasks × 2 arms × 2 reps per run):** every run passed **28/28 (14/14 each arm)** with no regressions, zero harness errors/timeouts. Paired wall geomean varied **1.21× → 1.03× → 0.94×** across three runs as model step counts changed (one Safari treatment outlier 57.5 s; one earlier Dark Mode `phone_goto` loop). Latest run: median completed wall 9.05 s → 7.99 s, trace tool time 2,452 → 1,980 ms. Live wall time is model-dominated and not a reliable measure of typing; the deterministic typing microbench and fixed Reminders script are the clean evidence.
 
+**Round-trip reduction — final vs baseline (`ios-live-roundtrips-20261228`):** 28/28 success; paired wall **1.23× geometric mean (95% CI 1.10–1.38×)**, median 1.22×, 85.7% faster, sign-flip p=0.0032, suite-total 1.253×; median completed wall 9.03 s → 7.37 s, p90 28.44 s → 17.95 s. Trace medians: top-level tools 4 → 3, tool time 3,206 → 2,029 ms, model gap 4,000 → 3,223 ms; skill-read calls 12 → 0.
+
+**Round-trip reduction — incremental vs previous typing-only treatment (`ios-live-roundtrips-inc-20261228`):** 28/28 success; paired wall **1.43× geometric mean (95% CI 1.24–1.66×)**, median 1.39×, 85.7% faster, sign-flip p=0.0002, suite-total 1.573×; median completed wall 9.13 s → 6.84 s; top-level tools 4.5 → 3; model gap 4,639 → 2,746 ms; skill-read calls 12 → 0; failed tool calls 18 → 2. Preloading the matching app skill removes the mandatory first `read` round; Settings/goto/codemode fixes remove failed-round recoveries. I05 (Reminders, no matching skill) remains model-step-driven.
+
 **Scripted fixed-action check (3 reps, no model):** Reminders create with 86-char title 8,018 → 7,022 ms (**1.14×**); tap-only Settings dark toggle 3,068 → 3,276 ms (0.94×); 3/3 success each.
 
 **Physical read-only Settings A/B (3 tasks × 2 arms × 2 reps per run, two runs):** 12/12 success each; pooled 12 pairs **1.105× geometric mean (95% CI 1.014–1.214×)**, median 1.067×, sign-flip p=0.054. Read-only only, no Reminders/Safari writes; no production/canary claim.
+
+**Physical round-trip incremental (`ios-device-roundtrips-inc-20261228`, previous treatment vs final):** 6/6 each arm; paired 6 pairs **1.211× geometric mean (95% bootstrap CI 1.131–1.298×)**, median 1.212×, sign-flip p=0.031; median wall 5.72 s → 4.54 s. Skill reads 6 → 0; 5/6 treatment runs used 2 top-level calls instead of 3. Read-only Settings About tasks only; no typing.
