@@ -592,7 +592,10 @@ export function createGuardedScreenDriver(raw: PresenceDriver, cfg: ScreenGuardC
     frontAsked?: string,
   ): Promise<string | null> {
     if (!cfg.ownAndroid || cfg.mechanicalRun || !FOREIGN_APP_VERBS.has(verb) || leavesApp(verb, params)) return null;
-    const asked = frontAsked ?? await cfg.foregroundNow(signal);
+    // A fresh screen read already names the foreground app. On a local phone
+    // (no shell channel) reuse that instead of spawning another dumpsys probe
+    // before every tap; fall back to the probe when the screen names no app.
+    const asked = frontAsked ?? (cfg.deviceShell ? await cfg.foregroundNow(signal) : (cfg.knownApp() || await cfg.foregroundNow(signal)));
     if (!asked && cfg.deviceShell) {
       console.error(`[foreign-app] ${JSON.stringify({ session_id: cfg.sessionId, verb, front: "", asked: false })}`);
       return "couldn't confirm which app is showing; nothing was sent. A tap, swipe, typing or key goes only to an app this task opened.";

@@ -93,7 +93,7 @@ function dataUrlToImageContent(dataUrl: string): ImageContent | null {
 
 export function createSendGate(mobile: MobileSession) {
   const {
-    egress, config, console, SEND_CACHE_MAX_AGE_MS, sendScreens, extract, screenshotsBlocked,
+    egress, config, console, sendScreens, extract, screenshotsBlocked,
     sendScreenPkgs, judge,
   } = mobile;
 
@@ -164,6 +164,11 @@ export function createSendGate(mobile: MobileSession) {
     "Read the screen again with phone_snapshot before you retry it.";
   const SCREEN_READ_FAILED_TEXT = "The screen could not be read from the screenshot just now. Read the screen again before you act on it.";
   const SEND_CHECK_MAX_WAIT_MS = 8_000;
+  // A read stays valid for the gate while no device action has happened since it
+  // (sendTreeFresh); the extra age cap only bounds how stale an untouched screen
+  // may be. 1.5 s was shorter than a normal model turn, forcing a redundant UI
+  // capture before almost every tap.
+  const SEND_TREE_MAX_AGE_MS = 10_000;
   const sendApproved = new Set<string>();
   async function refuseSend(kind: "no" | "unsure" | "error" | "stale" | "mismatch" | "long_task" | "searched", answer?: { choice?: string; p?: number }, mismatch?: { task: string; screen: string }): Promise<string> {
     sendRefusals++;
@@ -195,7 +200,7 @@ export function createSendGate(mobile: MobileSession) {
   };
   async function hostedSendGate(verb: string, params: Record<string, unknown>, signal: AbortSignal | undefined): Promise<SendGateRefusal | null> {
     const refused = (text: string): SendGateRefusal => ({ content: [{ type: "text" as const, text }], details: { error: true, reason: "destination_unconfirmed" }, isError: true });
-    const young = mobile.sendTreeFresh && mobile.lastReadTree !== null && performance.now() - mobile.lastReadAtMs < SEND_CACHE_MAX_AGE_MS;
+    const young = mobile.sendTreeFresh && mobile.lastReadTree !== null && performance.now() - mobile.lastReadAtMs < SEND_TREE_MAX_AGE_MS;
     if (young && sendLike(verb, params, mobile.lastReadTree!) === null) return null;
     const screenReader = await mobile.screenReaderFor(signal);
     const fresh = screenReader ? await freshScreenRead?.(signal).catch(() => null) ?? null : null;
