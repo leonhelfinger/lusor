@@ -125,18 +125,25 @@ export function registerStartup(mobile: MobileSession) {
   pi.on("input", async (event) => {
     if (event.source === "extension" || initialScreenAsked) return { action: "continue" };
     initialScreenAsked = true;
+    const off = ["0", "false", "off"].includes((env("LUSOR_INITIAL_SCREEN") ?? "").trim().toLowerCase());
+    const prefetch = !off && Boolean(config.device_id) && Boolean(activeScreenReadTool()) && !stopSignal?.aborted;
+    // The first screen read takes longer than the lock probe on a local phone.
+    // Start it alongside the probe; abort it if the phone turns out to be locked.
+    if (prefetch) {
+      const abort = new AbortController();
+      const signal = AbortSignal.any([abort.signal, AbortSignal.timeout(21_000), ...(stopSignal ? [stopSignal] : [])]);
+      earlyScreenIo = mobile.screenReaderNow() ? undefined : startScreenIo(signal);
+      earlyScreenIo?.catch(() => {  });
+      initialScreen = { abort, signal };
+      benchTrace("initial_screen_start", { session_id: config.session_id });
+    }
     if (await lockParkApplies()) {
       lockedStart = { prompt: event.text };
+      initialScreen?.abort.abort();
+      initialScreen = undefined;
+      earlyScreenIo = undefined;
       return { action: "continue" };
     }
-    const off = ["0", "false", "off"].includes((env("LUSOR_INITIAL_SCREEN") ?? "").trim().toLowerCase());
-    if (off || !config.device_id || !activeScreenReadTool() || stopSignal?.aborted) return { action: "continue" };
-    const abort = new AbortController();
-    const signal = AbortSignal.any([abort.signal, AbortSignal.timeout(21_000), ...(stopSignal ? [stopSignal] : [])]);
-    earlyScreenIo = mobile.screenReaderNow() ? undefined : startScreenIo(signal);
-    earlyScreenIo?.catch(() => {  });
-    initialScreen = { abort, signal };
-    benchTrace("initial_screen_start", { session_id: config.session_id });
     return { action: "continue" };
   });
   pi.on("before_agent_start", async (event) => {
