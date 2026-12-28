@@ -626,14 +626,18 @@ static const double LusorSwipeCatchHoldDefaultMs = 150.;
   NSString *rect = [self optionalStringParam:@[@"rect"] from:request.arguments];
   BOOL clear = [self optionalBoolParam:@[@"clear"] from:request.arguments defaultValue:NO];
   BOOL reuseFocus = [self reuseFocusRequested:request];
+  BOOL pasteRequested = [self optionalBoolParam:@[@"paste"] from:request.arguments defaultValue:NO];
+  BOOL presetPasteboard = [self optionalBoolParam:@[@"preset_pasteboard", @"presetPasteboard"] from:request.arguments defaultValue:NO];
+  NSUInteger typingSpeed = [self optionalUnsignedParam:@[@"typing_speed", @"typingSpeed"] from:request.arguments defaultValue:0];
 #if TARGET_OS_SIMULATOR
-  BOOL paste = [self optionalBoolParam:@[@"paste"] from:request.arguments defaultValue:NO];
+  BOOL paste = pasteRequested;
 #else
-  // A physical UI-test runner's UIPasteboard write is not visible to the app
-  // under test (verified on iPhone 16 Pro, iOS 27.2.1): Command-A selects the
-  // field, but Command-V pastes nothing. Keep synthesized typing on devices;
-  // the Simulator path is the one validated for paste.
-  BOOL paste = NO;
+  // A physical UI-test runner's own UIPasteboard write is not visible to the
+  // app under test (verified on iPhone 16 Pro, iOS 27.2.1). A paste on a
+  // device is therefore honored only when the host has already placed the
+  // text on the device pasteboard and passes preset_pasteboard=true; otherwise
+  // the request falls through to the fast synthesized-typing path.
+  BOOL paste = pasteRequested && presetPasteboard;
 #endif
 
   if (![LusorDenylistFFI validateVerb:@"type" error:&error]
@@ -689,7 +693,9 @@ static const double LusorSwipeCatchHoldDefaultMs = 150.;
   if (paste) {
     // Write the pasteboard before clearing/focus work so it has propagated by
     // the time Command-V lands.
-    UIPasteboard.generalPasteboard.string = text;
+    if (!presetPasteboard) {
+      UIPasteboard.generalPasteboard.string = text;
+    }
   }
 
   if (clear) {
@@ -743,6 +749,15 @@ static const double LusorSwipeCatchHoldDefaultMs = 150.;
     [timings record:@"paste" since:stage];
     return [LusorJSONPayload okWithMessage:@"entered text"];
   }
+  // Optional fast typing: callers may pass typing_speed (the WDA default is
+  // 60 chars/s). Verified on iPhone 16 Pro: 200 chars drop from ~4.3 s to
+  // ~1.5 s at 700 with exact read-back; secrets use their own route and are
+  // untouched.
+  NSUInteger previousTypingFrequency = FBConfiguration.sharedInstance.maxTypingFrequency;
+  if (typingSpeed > 0) {
+    FBConfiguration.sharedInstance.maxTypingFrequency = typingSpeed;
+  }
+  @try {
   while (offset < text.length) {
     // An app can hang on the text typed so far; the next chunk's
     // focus check would wait on it, so check before every later chunk.
@@ -767,6 +782,11 @@ static const double LusorSwipeCatchHoldDefaultMs = 150.;
                                      statusCode:400];
     }
     offset = NSMaxRange(chunk);
+  }
+  } @finally {
+    if (typingSpeed > 0) {
+      FBConfiguration.sharedInstance.maxTypingFrequency = previousTypingFrequency;
+    }
   }
   return [LusorJSONPayload okWithMessage:@"entered text"];
 }

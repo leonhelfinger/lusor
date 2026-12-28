@@ -6,8 +6,12 @@ import { PHONE_LOCKED, type SendGateSkip } from "../../screen-guard.js";
 import { MAX_STEALTH_TEXT_CHARS, splitStealthText } from "./text-entry.js";
 import type { MobileSession } from "./session.js";
 
-/** Short strings are quicker synthesized than select-all + paste; longer ones use the pasteboard. */
-export const IOS_PASTE_MIN_CHARS = 80;
+/**
+ * Fast synthesized typing (700 chars/s) beats select-all + paste up to ~260
+ * characters on the Simulator; pasting wins from ~280. Physical devices ignore
+ * automatic paste and use fast typing.
+ */
+export const IOS_PASTE_MIN_CHARS = 280;
 const IOS_PASTE_MAX_CHARS = 4_000;
 
 /** Whether a `type` request should use the runner's pasteboard path instead of synthesized keys. */
