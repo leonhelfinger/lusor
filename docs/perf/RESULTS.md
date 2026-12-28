@@ -99,21 +99,16 @@ Raw runs: `benchmarks/local/results/micro-baseline-20261228/`, `micro-treatment-
 - Final interleaved A/B, full results, limitations, and application-oriented report.
 
 
-## iOS Simulator (iPhone 18 Pro, iOS 27.2) — separate from the Android results above
+## iOS Simulator (iPhone 18 Pro, iOS 27.2) and physical iPhone (iPhone 16 Pro, iOS 27.2.1) — separate from the Android results above
 
-Full report: [IOS.md](IOS.md). Raw runs: `benchmarks/local/results/ios-micro-20261228/`, `ios-micro-typing-20261228/`, `ios-scripted-20261228/`, `ios-live-20261228/`.
+Full report: [IOS.md](IOS.md). Raw runs: `ios-micro-20261228/`, `ios-micro-typing-fast-20261228/`, `ios-scripted-fast-20261228/`, `ios-live-fast2-20261228/` (plus earlier `ios-live-20261228/`, `ios-live-fast-20261228/`), `ios-device-fast-micro-20261228/`, `ios-device-20261228/`, `ios-device-fast-20261228/` under `benchmarks/local/results/`.
 
-**Tier 1 microbenchmarks (3 reps, no model):** 200-character clear+type **4,307 → 1,610 ms (2.68×)**, all read-backs verified; 60-character typing 1,616 → 1,589 ms (1.02×, below paste threshold); state read 110 → 106 ms; screenshot 81 → 78 ms; tap navigation 318 → 318 ms; `devices` startup 172 → 185 ms (noise).
+**Tier 1 microbenchmarks, Simulator (3 reps, no model):** fast typing at 700 chars/s — 60 chars **1,621 → 672 ms (2.41×)**, 200 chars **4,303 → 1,340 ms (3.21×)**, all read-backs verified; 280+ chars auto-paste on Simulator; state read 110 → 106 ms, screenshot 81 → 78 ms, tap 318 → 318 ms, startup 172 → 185 ms (noise).
 
-**Live DeepSeek A/B (7 tasks × 2 arms × 2 reps, 28 runs):** **28/28 success (14/14 each arm)**, zero regressions/harness errors/timeouts; paired wall geometric-mean **1.21× (95% CI 0.94–1.61×)**, median 0.98×, 50% of pairs faster, suite-total **1.23×**, sign-flip p=0.21. Median completed wall 16.3 s → 8.8 s. Model step-count variance dominates several pairs (I03: 0.71× and 3.93×; I07: 2.59× and 0.67×). Per-tool trace medians: `phone_tap` 1,537 → 803 ms; `phone_type` 2,986 → 2,742 ms; `phone_snapshot` 130 → 126 ms.
+**Tier 1 microbenchmarks, physical iPhone 16 Pro (2 reps, no model):** 60 chars **1,854 → 960 ms (1.93×)**, 200 chars **4,506 → 1,434 ms (3.14×)**; state 250 → 260 ms, screenshot 124 → 122 ms, tap 332 → 333 ms, startup 163 → 178 ms (noise). Paste is host-preset only on device (verified 47 chars in 1.84 s) and is slower than fast typing, so automatic paste is Simulator-only.
 
-**Scripted fixed-action check (3 reps):** Settings dark toggle 2,993 → 3,124 ms (0.96×); Reminders long title 7,508 → 7,491 ms (1.00×); both 3/3 success. No scripted speedup on short codemode sequences; the clear iOS win is long text entry, and the live suite shows no regression with a noisy positive direction.
+**Simulator live DeepSeek A/B (7 tasks × 2 arms × 2 reps per run):** every run passed **28/28 (14/14 each arm)** with no regressions, zero harness errors/timeouts. Paired wall geomean varied **1.21× → 1.03× → 0.94×** across three runs as model step counts changed (one Safari treatment outlier 57.5 s; one earlier Dark Mode `phone_goto` loop). Latest run: median completed wall 9.05 s → 7.99 s, trace tool time 2,452 → 1,980 ms. Live wall time is model-dominated and not a reliable measure of typing; the deterministic typing microbench and fixed Reminders script are the clean evidence.
 
+**Scripted fixed-action check (3 reps, no model):** Reminders create with 86-char title 8,018 → 7,022 ms (**1.14×**); tap-only Settings dark toggle 3,068 → 3,276 ms (0.94×); 3/3 success each.
 
-## Physical iPhone validation (iPhone 16 Pro, iOS 27.2.1) — read-only
-
-Run: `benchmarks/local/results/ios-device-20261228/`; harness `benchmarks/local/ios_device_bench.py`. Signed WDA runner over USB + `iproxy` (personal team, temporary local bundle IDs).
-
-- **Paste is Simulator-only:** on device, Command-A selected the field but the WDA runner's `UIPasteboard` write never reached Settings and Command-V pasted nothing (setting the device pasteboard externally via `devicectl` made Paste appear). The runner now ignores `paste` on physical builds and synthesizes typing.
-- **Microbenchmarks (2 reps):** flat — startup 166→183 ms (noise), state read 247→260 ms, screenshot 122→127 ms, tap nav 332→334 ms, type 60 1,787→1,800 ms, type 200 **4,512→4,510 ms**.
-- **Read-only Settings About live A/B (3 tasks × 2 arms × 2 reps):** baseline **6/6**, treatment **6/6**, zero harness errors; paired wall **1.11× geometric mean (95% CI 1.02–1.20×)**, median **1.15×**, sign-flip p=0.096; median wall 6.85 s → 5.86 s. Pairs: 1.25×, 1.21×, 1.08×, 1.22×, 0.94×, 1.02×. Small n and read-only only; no production/canary claim.
+**Physical read-only Settings A/B (3 tasks × 2 arms × 2 reps per run, two runs):** 12/12 success each; pooled 12 pairs **1.105× geometric mean (95% CI 1.014–1.214×)**, median 1.067×, sign-flip p=0.054. Read-only only, no Reminders/Safari writes; no production/canary claim.
