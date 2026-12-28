@@ -27,6 +27,11 @@ Each route above also answers at `/runner/<runnerInstanceId>/<route>`. There the
 
 The runner returns HTTP 403 for routes outside this list, including WebDriver session-management routes.
 
+Two optional request fields support faster local runs without changing the default behaviour:
+
+- `POST /inputs/type` accepts `paste: true`. For a plain (non-secret) request with `clear: true` and text without control characters, the runner selects the focused field's text and pastes the pasteboard value instead of synthesizing every character. The caller's read-back still verifies the field. The secret route ignores `paste`.
+- `POST /state` (and `/vision/a11y`) accepts `settle: true` and optionally `idle_timeout_ms` (default `1200`, capped at `1500`). It waits for the foreground app to go idle before taking the snapshot and reports `metrics.settle` (`settled`, `idle_ms`, `timeout_ms`, `ran`). Callers can use that to skip a fixed sleep after an action.
+
 If the runner cannot put the accessibility timeout back after a bounded read, it retries once. Until the timeout is back, the gesture, input, list and `/nav/back` routes answer HTTP 503 `ax_timeout_unrestored` and send nothing. Each of those requests tries the restore again first.
 
 The runner serves its routes one at a time, except `/status` and `/vision/screenshot`, which answer while another route runs, on any connection. A screenshot still waits for an accessibility read already in progress, because XCTest handles both requests in turn.

@@ -114,6 +114,18 @@ describe("WdaDriver inputs", () => {
     expect(sent).toEqual([]);
   });
 
+  test("forwards paste for plain types, settles state reads, and never pastes secrets", async () => {
+    routes["POST /state"] = () => json({ a11y_tree: "", metrics: { settle: { settled: 1 } } });
+    await send("type", { text: "A long benchmark string for the paste path", clear: true, paste: true });
+    await send("get_ui_state", { settle: true });
+    await driver.dispatch({ verb: "type", params: { text: "hunter2", secret: true, session_id: "s1", paste: true } });
+    expect(sent.map((s) => [s.path, s.body])).toEqual([
+      ["/inputs/type", { rect: "", text: "A long benchmark string for the paste path", clear: true, paste: true }],
+      ["/state", { settle: true }],
+      ["/inputs/secret", { rect: "", text: "hunter2", clear: false, session_id: "s1" }],
+    ]);
+  });
+
   test("opens an app on the launch route and kills by bundle id", async () => {
     await send("open_app", { package: "com.apple.Preferences" });
     await send("kill", { bundle: "com.apple.Preferences" });

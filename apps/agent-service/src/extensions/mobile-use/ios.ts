@@ -406,7 +406,8 @@ export function registerIos(mobile: MobileSession): void {
         ? (rawMetrics as IosStateMetrics)
         : undefined;
       mobile.iosNativeRoute = typeof metrics?.source === "string" && metrics.source.endsWith("(native usbmuxd tunnel)");
-      mobile.iosReadSettles = typeof metrics?.settle?.settled === "boolean" || mobile.iosNativeRoute === true;
+      const settled = metrics?.settle?.settled;
+      mobile.iosReadSettles = settled === true || settled === 1 || mobile.iosNativeRoute === true;
       return metrics;
     }
 
@@ -476,7 +477,7 @@ export function registerIos(mobile: MobileSession): void {
       const early = full || askBoth ? undefined : takeEarlyScreenIo<ShellCommandResult>();
       const dispatched = early
         ? (await awaitWithAbort(early, signal)) ?? { ok: false as const, error_message: "aborted" }
-        : await dispatchTypedVerb("get_ui_state", full ? { full: true } : askBoth ? { both: true } : {}, signal, {
+        : await dispatchTypedVerb("get_ui_state", full ? { full: true, settle: true } : askBoth ? { both: true, settle: true } : { settle: true }, signal, {
             skipPostDelay: true,
             timeoutMs: 21_000,
           });
@@ -763,7 +764,7 @@ export function registerIos(mobile: MobileSession): void {
         return noteDeviceRead(toolCallId, result);
       },
     });
-    mobile.startScreenIo = (signal) => dispatchTypedVerb("get_ui_state", {}, signal, { skipPostDelay: true, timeoutMs: 21_000 });
+    mobile.startScreenIo = (signal) => dispatchTypedVerb("get_ui_state", { settle: true }, signal, { skipPostDelay: true, timeoutMs: 21_000 });
     mobile.readScreenForModel = async (signal) => {
       const state = await captureIosUiState(signal, false);
       if (!state.ok) return { ok: false, content: [{ type: "text" as const, text: state.text }] };
@@ -1131,7 +1132,7 @@ export function registerIos(mobile: MobileSession): void {
     }
 
     async function probeIosForegroundApp(signal?: AbortSignal): Promise<string | null> {
-      const result = await dispatchTypedVerb("get_ui_state", {}, signal, { skipPostDelay: true, timeoutMs: 21_000 });
+      const result = await dispatchTypedVerb("get_ui_state", { settle: true }, signal, { skipPostDelay: true, timeoutMs: 21_000 });
       if (!result.ok) {
         console.warn(
           `[mobile-use] iPhone foreground probe failed (${redactSecretsFromString(result.error_message).slice(0, 200)}) — resolving without an app identifier (bound items will be refused)`,

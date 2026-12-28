@@ -6,6 +6,27 @@ import { PHONE_LOCKED, type SendGateSkip } from "../../screen-guard.js";
 import { MAX_STEALTH_TEXT_CHARS, splitStealthText } from "./text-entry.js";
 import type { MobileSession } from "./session.js";
 
+/** Short strings are quicker synthesized than select-all + paste; longer ones use the pasteboard. */
+export const IOS_PASTE_MIN_CHARS = 80;
+const IOS_PASTE_MAX_CHARS = 4_000;
+
+/** Whether a `type` request should use the runner's pasteboard path instead of synthesized keys. */
+export function iosPasteEligibleText(
+  verb: string,
+  params: Record<string, unknown>,
+  opts: { platform: string; stealthInput?: boolean },
+): boolean {
+  if (opts.platform !== "ios" || verb !== "type") return false;
+  if (opts.stealthInput || params.stealth === true || params.secret === true || params.paste === false) return false;
+  // Only replace: select-all + paste has no reliable caret/append proof.
+  if (params.clear !== true) return false;
+  const text = params.text;
+  if (typeof text !== "string" || text.length < IOS_PASTE_MIN_CHARS || text.length > IOS_PASTE_MAX_CHARS) return false;
+  // Returns, tabs and other control characters mean "type keys", not "paste text":
+  // a pasted newline would not submit a field the way a synthesized Return does.
+  return !/[\u0000-\u001f\u007f]/.test(text);
+}
+
 export type ShellCommandResult =
   | {
       ok: true;
@@ -242,6 +263,8 @@ export function createDispatch(mobile: MobileSession) {
       const { text: _text, clear: _clear, ...target } = params;
       return dispatchTypedVerbRouted("clear", target, signal, options);
     }
+    const paste = iosPasteEligibleText(verb, params, { platform: config.platform, stealthInput: config.stealth_input });
+    const routedParams = paste ? { ...params, paste: true } : params;
     if (verb === "screenshot" && screenshotsBlocked()) {
       return { ok: false, error_message: screenshotExposureError };
     }
@@ -255,6 +278,7 @@ export function createDispatch(mobile: MobileSession) {
       return typeInStealthChunks(params, params.text, signal, options);
     }
     if (
+      !paste &&
       verb === "type" && config.platform === "ios" && params.secret !== true &&
       typeof params.text === "string" &&
       params.text.length > (iosFramedAppend(params) ? IOS_FRAMED_APPEND_FIRST_CHUNK_CHARS : IOS_TYPE_CHUNK_CHARS)
@@ -262,7 +286,7 @@ export function createDispatch(mobile: MobileSession) {
       return typeIosInChunks(params, params.text, signal, options);
     }
     const shotStarted = Date.now();
-    let first = await dispatchTypedVerbOnce(verb, params, signal, options);
+    let first = await dispatchTypedVerbOnce(verb, routedParams, signal, options);
     if (verb === "screenshot" && config.platform === "ios" && (first.ok || signal?.reason?.name !== "AbortError")) logIosShot(first, shotStarted);
     if (signal?.aborted) return first;
     if (!first.ok && PHONE_DROP_STATUSES.has(first.status ?? 0)) {
@@ -270,7 +294,7 @@ export function createDispatch(mobile: MobileSession) {
       const { unsupported: _unsupported, ...dropped } = first;
       if (signal?.aborted) return first;
       if (phone === "reconnected" && !isReadVerb(verb, params)) return { ...dropped, error_message: PHONE_RECONNECTED };
-      if (phone === "reconnected") first = await dispatchTypedVerbOnce(verb, params, signal, options);
+      if (phone === "reconnected") first = await dispatchTypedVerbOnce(verb, routedParams, signal, options);
       else if (phone) return { ...dropped, error_message: phone.message };
     }
     if (signal?.aborted) return first;
@@ -280,7 +304,7 @@ export function createDispatch(mobile: MobileSession) {
     if (!(driverStarting || reregistering)) return first;
     if (await mobile.sleepWithAbort(driverStarting ? IOS_DRIVER_RETRY_MS : IOS_REREGISTER_RETRY_MS, signal)) return first;
     if (signal?.aborted) return first;
-    return dispatchTypedVerbOnce(verb, params, signal, options);
+    return dispatchTypedVerbOnce(verb, routedParams, signal, options);
   }
 
   async function typeInStealthChunks(

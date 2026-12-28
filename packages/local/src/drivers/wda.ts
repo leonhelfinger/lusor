@@ -262,12 +262,13 @@ const nonEmpty = (v: unknown): string => (typeof v === "string" ? v.trim() : "")
 
 function typeBody(verb: string, p: Params, requestSessionId: string | undefined): { path: string; body: Body } {
   if (typeof p.text !== "string") throw missing("text");
-  const base = { rect: explicitRect(p) ?? "", text: p.text, clear: p.clear === true };
+  const base = { rect: explicitRect(p) ?? "", text: p.text, clear: p.clear === true, ...(p.paste === true ? { paste: true } : {}) };
   if (verb === "type_secret" || secretFlag(p.secret)) {
     const sessionId = nonEmpty(requestSessionId) || nonEmpty(p.session_id);
     if (sessionId === "") throw missing("session_id");
     const expect = typeof p.expect_bundle_id === "string" && p.expect_bundle_id !== "" ? { expect_bundle_id: p.expect_bundle_id } : {};
-    return { path: "/inputs/secret", body: { ...base, ...expect, session_id: sessionId } };
+    const { paste: _paste, ...secret } = base;
+    return { path: "/inputs/secret", body: { ...secret, ...expect, session_id: sessionId } };
   }
   return { path: "/inputs/type", body: base };
 }
@@ -453,7 +454,10 @@ export class WdaDriver implements DeviceDriver {
         return http("/inputs/key", { key: KEY_VERBS[verb] });
       case "state":
       case "get_ui_state": {
-        const body = stateFlag(p, "full") ? { full: true } : stateFlag(p, "both") ? { both: true } : {};
+        const body: Body = stateFlag(p, "full") ? { full: true } : stateFlag(p, "both") ? { both: true } : {};
+        if (p.settle === true) body.settle = true;
+        if (finite(p.idle_timeout_ms)) body.idle_timeout_ms = p.idle_timeout_ms;
+        if (finite(p.idleTimeoutMs)) body.idle_timeout_ms = p.idleTimeoutMs;
         return http("/state", typeof p.purpose === "string" && p.purpose !== "" ? { ...body, purpose: p.purpose } : body, { reply: capture });
       }
       case "screenshot": {

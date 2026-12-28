@@ -290,6 +290,8 @@ static id<FBXCElementSnapshot> _Nullable LusorCurrentSnapshot(XCUIApplication *a
 
 @implementation LusorAgentCommands
 
+static BOOL LusorWaitForIdle(XCUIApplication *app, NSTimeInterval timeout, BOOL animations, NSTimeInterval *elapsed);
+
 #pragma mark - <FBCommandHandler>
 
 + (NSArray *)routes
@@ -624,6 +626,7 @@ static const double LusorSwipeCatchHoldDefaultMs = 150.;
   NSString *rect = [self optionalStringParam:@[@"rect"] from:request.arguments];
   BOOL clear = [self optionalBoolParam:@[@"clear"] from:request.arguments defaultValue:NO];
   BOOL reuseFocus = [self reuseFocusRequested:request];
+  BOOL paste = [self optionalBoolParam:@[@"paste"] from:request.arguments defaultValue:NO];
 
   if (![LusorDenylistFFI validateVerb:@"type" error:&error]
       || ![LusorDenylistFFI validateText:text error:&error]) {
@@ -675,6 +678,12 @@ static const double LusorSwipeCatchHoldDefaultMs = 150.;
     return unfocused;
   }
 
+  if (paste) {
+    // Write the pasteboard before clearing/focus work so it has propagated by
+    // the time Command-V lands.
+    UIPasteboard.generalPasteboard.string = text;
+  }
+
   if (clear) {
     XCUIElement *activeElement = [app fb_activeElement];
     if (nil == activeElement) {
@@ -682,11 +691,15 @@ static const double LusorSwipeCatchHoldDefaultMs = 150.;
       return [LusorJSONPayload errorWithMessage:@"no_focus: no element has keyboard focus"
                                      statusCode:400];
     }
-    BOOL cleared = [activeElement fb_clearTextWithError:&error];
-    // Clearing can tap the field, so the next type proves focus again.
-    [self invalidateKeyboardFocusProof];
-    if (!cleared) {
-      return [self badRequestWithError:error];
+    // A paste with clear selects the field's text with Command-A instead of
+    // running the much slower per-character clear route.
+    if (!paste) {
+      BOOL cleared = [activeElement fb_clearTextWithError:&error];
+      // Clearing can tap the field, so the next type proves focus again.
+      [self invalidateKeyboardFocusProof];
+      if (!cleared) {
+        return [self badRequestWithError:error];
+      }
     }
   }
 
@@ -698,6 +711,29 @@ static const double LusorSwipeCatchHoldDefaultMs = 150.;
     if (nil != refused) {
       return refused;
     }
+  }
+  if (paste) {
+    XCUIElement *field = [app fb_activeElement];
+    if (nil == field) {
+      [self invalidateKeyboardFocusProof];
+      return [LusorJSONPayload errorWithMessage:@"no_focus: no element has keyboard focus" statusCode:400];
+    }
+    stage = CACurrentMediaTime();
+    // A single pasteboard paste replaces synthesized per-character typing.
+    // The first synthesized key after a focus change can be dropped, so when
+    // clearing, select-all is sent twice: the first warms the keyboard, the
+    // second (or first) leaves the field selected for Command-V to replace.
+    if (clear) {
+      [field typeKey:@"a" modifierFlags:XCUIKeyModifierCommand];
+      [NSThread sleepForTimeInterval:0.06];
+      [field typeKey:@"a" modifierFlags:XCUIKeyModifierCommand];
+      [NSThread sleepForTimeInterval:0.06];
+    }
+    // Give the pasteboard write time to propagate before Command-V.
+    [NSThread sleepForTimeInterval:0.1];
+    [field typeKey:@"v" modifierFlags:XCUIKeyModifierCommand];
+    [timings record:@"paste" since:stage];
+    return [LusorJSONPayload okWithMessage:@"entered text"];
   }
   while (offset < text.length) {
     // An app can hang on the text typed so far; the next chunk's
@@ -2059,6 +2095,22 @@ typedef NS_ENUM(NSInteger, LusorCaretCheck) {
       && ([bothQuery isEqualToString:@"1"] || [bothQuery caseInsensitiveCompare:@"true"] == NSOrderedSame)) {
     both = YES;
   }
+  // Optional post-action settle: wait for the foreground app's animations to
+  // finish before the snapshot, so a caller does not need a fixed sleep after
+  // every tap or type. The result is reported in metrics.settle.
+  BOOL settle = [self optionalBoolParam:@[@"settle"] from:request.arguments defaultValue:NO];
+  NSTimeInterval settleTimeout = [self optionalDoubleParam:@[@"idle_timeout_ms", @"idleTimeoutMs"] from:request.arguments defaultValue:1200.];
+  settleTimeout = MIN(MAX(settleTimeout, 0.), 1500.) / 1000.;
+  CFTimeInterval settleStart = CACurrentMediaTime();
+  BOOL settleTimedOut = NO;
+  BOOL settleRan = NO;
+  if (settle) {
+    XCUIApplication *settleApp = XCUIApplication.fb_activeApplication;
+    if (nil != settleApp) {
+      settleRan = YES;
+      settleTimedOut = LusorWaitForIdle(settleApp, settleTimeout, YES, NULL);
+    }
+  }
   LusorReadLog *log = [LusorReadLog new];
   [LusorCaptureSession.sharedSession beginAccessibilityWork];
   NSDictionary *payload = nil;
@@ -2076,6 +2128,16 @@ typedef NS_ENUM(NSInteger, LusorCaretCheck) {
                                 : [self notRespondingErrorForApplication:hung detail:nil];
   }
   NSMutableDictionary *reply = payload.mutableCopy;
+  if (settle) {
+    NSMutableDictionary *metrics = [reply[@"metrics"] mutableCopy];
+    metrics[@"settle"] = @{
+      @"settled": @(settleRan && !settleTimedOut),
+      @"idle_ms": @(lround((CACurrentMediaTime() - settleStart) * 1000.)),
+      @"timeout_ms": @(lround(settleTimeout * 1000.)),
+      @"ran": @(settleRan),
+    };
+    reply[@"metrics"] = metrics;
+  }
   reply[@"slow_read"] = log.slowRead;
   return [LusorJSONPayload payloadWithObject:reply.copy statusCode:200];
 }
