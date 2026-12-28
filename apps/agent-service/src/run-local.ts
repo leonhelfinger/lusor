@@ -27,6 +27,7 @@ import { asScrapeSpec, isVideoFormat, type ScrapeFormat, type TurnDocument } fro
 import { videoReader } from "./video.js";
 import { interactCodeRunner, registerInteractCodeRunner } from "./interact-code.js";
 import { startLocalCodeRunner, type LocalCodeRunner } from "./interact-runner/local.js";
+import { benchTrace } from "@lusor/local/bench-trace";
 
 const READ_MODES: readonly string[] = ["tree", "hybrid", "screen"];
 const NO_SERIAL = "local";
@@ -423,17 +424,27 @@ async function runAlone(opts: LocalRunOptions, read: string, config: LocalRunCon
   const crawlPages: Record<string, unknown>[] = [];
   const dropSink = registerCrawlPageSink(id, (data) => { crawlPages.push(data); });
   let recorder: LocalRunRecorder | undefined;
+  const benchStarted = performance.now();
+  benchTrace("run_start", {
+    session_id: id, platform: config.platform, read, task_chars: config.task.length,
+  });
   try {
     const { session, closeConnectors, endAnalytics, readTool } = await createMobileUseSession(req, {
       deviceDriver: opts.driver,
       signal,
     });
+    benchTrace("session_ready", { session_id: id, ms: Math.round((performance.now() - benchStarted) * 1000) / 1000 });
     let failed = false;
     try {
       if (opts.record) {
         recorder = startLocalRunRecording({ config, sessionId: id, driver: opts.driver, signal, tuning: opts.recording }, session);
       }
-      await runTurn(req, session, { signal, readTool });
+      await runTurn(req, session, {
+        signal, readTool,
+        onPrompt: () => benchTrace("prompt_sent", {
+          session_id: id, ms: Math.round((performance.now() - benchStarted) * 1000) / 1000,
+        }),
+      });
       const pending = getPendingFailure(id);
       await transport.resolve("", id, pending?.result ?? {
         status: "failed",
@@ -463,6 +474,12 @@ async function runAlone(opts: LocalRunOptions, read: string, config: LocalRunCon
     if (payload?.status === "completed") completion = { ...completion, payload: { ...payload, ...(await turnVideo(opts, config, id, videoFormat)) } };
   }
   const outcome: LocalRunOutcome = { ...completion, crawlPages, ...(await recorder?.finish(completion)) };
+  benchTrace("run_end", {
+    session_id: id, status: outcome.status,
+    payload_status: (outcome.status === "resolved" && outcome.payload && typeof outcome.payload === "object"
+      && "status" in outcome.payload) ? (outcome.payload as { status?: unknown }).status ?? null : null,
+    ms: Math.round((performance.now() - benchStarted) * 1000) / 1000,
+  });
   if (!opts.silent) console.log(JSON.stringify(outcome));
   return outcome;
 }

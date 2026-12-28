@@ -5,6 +5,7 @@ import {
   DEVICE_SNAPSHOT_TOOL, callerInstructions, callerPromptValues, workspaceOwn, isRoutedTurnTool,
 } from "./prompt.js";
 import type { MobileSession } from "./session.js";
+import { benchTrace } from "@lusor/local/bench-trace";
 
 export interface ReplayCaptureReservation {
   screenshotId: string;
@@ -44,6 +45,7 @@ export function registerStartup(mobile: MobileSession) {
   const LOCKED_PHONE_ASK = "The phone screen is locked. Please unlock it and leave it on the home screen, then reply when done.";
   const LOCK_CHECK_MS = 1_500;
   async function phoneIsLocked(signal?: AbortSignal): Promise<boolean> {
+    const lockStarted = performance.now();
     const budget = AbortSignal.timeout(LOCK_CHECK_MS);
     const details = await driver.deviceDetails(signal ? AbortSignal.any([signal, budget]) : budget).catch((error) => {
       console.warn(
@@ -54,6 +56,7 @@ export function registerStartup(mobile: MobileSession) {
     });
     const decision = startupLockDecision(details);
     if (decision === "locked") {
+      benchTrace("startup_lock", { session_id: config.session_id, decision, ms: Math.round(performance.now() - lockStarted) });
       console.info(
         `[lock-check] ${JSON.stringify({
           session_id: config.session_id,
@@ -64,7 +67,10 @@ export function registerStartup(mobile: MobileSession) {
       );
       return true;
     }
-    if (decision === "unlocked") return false;
+    if (decision === "unlocked") {
+      benchTrace("startup_lock", { session_id: config.session_id, decision, ms: Math.round(performance.now() - lockStarted) });
+      return false;
+    }
     if (config.device_shell) {
       const front = await mobile.foregroundNow(signal).catch(() => "");
       if (front && front !== SYSTEM_UI) return false;
@@ -74,6 +80,9 @@ export function registerStartup(mobile: MobileSession) {
       return "uncertain" as const;
     });
     const locked = verdict !== "unlocked";
+    benchTrace("startup_lock", {
+      session_id: config.session_id, decision: verdict, locked, ms: Math.round(performance.now() - lockStarted),
+    });
     console.info(
       `[lock-check] ${JSON.stringify({
         session_id: config.session_id,
@@ -127,6 +136,7 @@ export function registerStartup(mobile: MobileSession) {
     earlyScreenIo = mobile.screenReaderNow() ? undefined : startScreenIo(signal);
     earlyScreenIo?.catch(() => {  });
     initialScreen = { abort, signal };
+    benchTrace("initial_screen_start", { session_id: config.session_id });
     return { action: "continue" };
   });
   pi.on("before_agent_start", async (event) => {
@@ -150,6 +160,9 @@ export function registerStartup(mobile: MobileSession) {
     earlyScreenIo = undefined;
     if (!name || !result?.ok) {
       pending.abort.abort();
+      benchTrace("initial_screen_end", {
+        session_id: config.session_id, delivered: false, ms: Date.now() - startedAt,
+      });
       if (name) console.info(`[mobile-use] no initial screen (${result ? "read failed" : "not read in time"}) ms=${Date.now() - startedAt}`);
       return undefined;
     }
@@ -162,6 +175,9 @@ export function registerStartup(mobile: MobileSession) {
       if (mobile.questionGuard?.applies) mobile.questionGuard.observe({ name, args: {} }, text, mobile.questionGuard.screen);
     } catch {}
     const clock = deviceClock.value ? deviceClock.takeLine(mobile.judgeTask) : undefined;
+    benchTrace("initial_screen_end", {
+      session_id: config.session_id, delivered: true, ms: Date.now() - startedAt,
+    });
     console.info(`[mobile-use] initial screen in the first request ms=${Date.now() - startedAt}`);
     return {
       message: {

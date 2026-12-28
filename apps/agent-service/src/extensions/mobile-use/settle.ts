@@ -9,6 +9,7 @@ import type { IndexedElement } from "./elements.js";
 import { type CaptureOptions, normalizeCapture } from "./arguments.js";
 import type { CaptureBundle, CaptureBundleResult } from "./capture.js";
 import type { PhoneOffline, MobileSession } from "./session.js";
+import { benchTrace } from "@lusor/local/bench-trace";
 
 type StatefulDeviceElement = DeviceElement & {
   checked?: boolean;
@@ -93,6 +94,12 @@ export function createSettle(mobile: MobileSession) {
         ...(skip ? { skip } : {}), read_ms: mobile.uiReadMsEstimate === undefined ? null : Math.round(mobile.uiReadMsEstimate),
         ...(daemon ? { daemon_settle_ms: daemon.settleMs, daemon_settled: daemon.settled } : {}),
       })}`);
+      benchTrace("settle", {
+        session_id: config.session_id, verb: action?.verb ?? null, at,
+        waited_ms: Date.now() - started, max_ms: max, settled,
+        skip: skip ?? null, read_ms: mobile.uiReadMsEstimate === undefined ? null : Math.round(mobile.uiReadMsEstimate),
+        daemon_settle_ms: daemon?.settleMs ?? null, daemon_settled: daemon?.settled ?? null,
+      });
       return { aborted: false, bundle };
     };
     if (daemon?.settled) return done(true, "daemon_settled");

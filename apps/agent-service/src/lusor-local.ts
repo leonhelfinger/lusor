@@ -139,6 +139,7 @@ const FLAGS = {
   id: { type: "string" },
   record: { type: "boolean" },
   "fresh-launch": { type: "boolean" },
+  trace: { type: "string" },
   stop: { type: "boolean" },
   help: { type: "boolean", short: "h" },
 } as const;
@@ -150,11 +151,11 @@ type BooleanFlag = Exclude<Flag, StringFlag>;
 
 const COMMAND_FLAGS: Record<Command, readonly Flag[]> = {
   devices: ["wda-url"],
-  run: ["device", "wda-url", "artifacts", "model", "read", "lang", "skill", "record"],
-  scrape: ["device", "wda-url", "artifacts", "model", "formats", "read", "max-screens", "max-videos", "max-seconds", "prompt", "record"],
-  crawl: ["device", "wda-url", "artifacts", "model", "formats", "read", "limit", "max-depth", "max-screens", "max-videos", "max-seconds", "prompt", "record"],
+  run: ["device", "wda-url", "artifacts", "model", "read", "lang", "skill", "record", "trace"],
+  scrape: ["device", "wda-url", "artifacts", "model", "formats", "read", "max-screens", "max-videos", "max-seconds", "prompt", "record", "trace"],
+  crawl: ["device", "wda-url", "artifacts", "model", "formats", "read", "limit", "max-depth", "max-screens", "max-videos", "max-seconds", "prompt", "record", "trace"],
   interact: [
-    "device", "wda-url", "artifacts", "model", "formats", "read", "lang", "record", "direct", "code", "code-file", "prompt", "url", "fresh-launch", "id", "stop",
+    "device", "wda-url", "artifacts", "model", "formats", "read", "lang", "record", "direct", "code", "code-file", "prompt", "url", "fresh-launch", "id", "stop", "trace",
     "max-seconds", "video-prompt", "max-videos",
   ],
 };
@@ -1495,6 +1496,8 @@ export async function main(argv: string[]): Promise<number> {
       print(await listDevices(parsed));
       return 0;
     }
+    const tracePath = parsed.values.trace?.at(-1)?.trim();
+    if (tracePath) process.env.LUSOR_BENCH_TRACE = resolve(tracePath);
     if (parsed.command === "interact") return await interact(parsed);
     const local = parsed.command === "run" ? agentRequest(parsed) : parsed.command === "scrape" ? scrapeRequest(parsed) : crawlRequest(parsed);
     return await run(parsed, local);

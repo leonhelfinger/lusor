@@ -39,6 +39,7 @@ import { conclusiveRead } from "@lusor/local/ios-rows";
 import { gatedDriver, type ReadEvent, type ReadMode } from "@lusor/local/read-gate";
 import { isEnter } from "@lusor/local/send-guard";
 import type { PresenceDriver } from "./device-driver-factory.js";
+import { benchTrace } from "@lusor/local/bench-trace";
 
 export const PHONE_LOCKED =
   "The phone is locked, so nothing was sent. Call request_human now to ask the user to unlock it, " +
@@ -690,9 +691,21 @@ export function createGuardedScreenDriver(raw: PresenceDriver, cfg: ScreenGuardC
     if (req.verb === "screenshot" && cfg.screenshotsBlocked()) {
       return { guarded: false, refused: SCREENSHOT_EXPOSURE_ERROR } satisfies GuardedActionResult<VerbOutcome>;
     }
+    const guardLockStarted = performance.now();
     const lock = await lockScreenRefusal(req.verb, req.params, req.signal);
+    benchTrace("guard", {
+      session_id: cfg.sessionId, phase: "lock", verb: req.verb,
+      ms: Math.round((performance.now() - guardLockStarted) * 1000) / 1000,
+      refused: lock.refusal !== null,
+    });
     if (lock.refusal) return { guarded: false, refused: lock.refusal } satisfies GuardedActionResult<VerbOutcome>;
+    const guardForeignStarted = performance.now();
     const foreign = await foreignAppRefusal(req.verb, req.params, req.signal, lock.front);
+    benchTrace("guard", {
+      session_id: cfg.sessionId, phase: "foreign", verb: req.verb,
+      ms: Math.round((performance.now() - guardForeignStarted) * 1000) / 1000,
+      refused: foreign !== null,
+    });
     if (foreign) return { guarded: false, refused: foreign } satisfies GuardedActionResult<VerbOutcome>;
 
     const callId = cfg.currentToolCallId();

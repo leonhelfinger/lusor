@@ -14,6 +14,7 @@ import { DEVICE_SCRIPT_TOOLS, DEVICE_MUTATING_TOOLS } from "./prompt.js";
 import { capEventStringFields, eventItemsBudget } from "./events.js";
 import { allToolResultText, firstToolResultText } from "./elements.js";
 import type { MobileSession } from "./session.js";
+import { benchTrace } from "@lusor/local/bench-trace";
 
 const CODEMODE_RESULT_MAX_BYTES = 12_000;
 const CODEMODE_RESULT_TRUNCATED = "…[truncated]";
@@ -209,6 +210,10 @@ export function registerToolEvents(mobile: MobileSession): void {
   });
 
   pi.on("tool_execution_start", async (event, ctx) => {
+    benchTrace("tool_start", {
+      session_id: config.session_id, tool: event.toolName, call_id: event.toolCallId,
+      parent_call_id: event.parentToolCallId ?? null, iteration: mobile.iterations,
+    });
     if (codemodeScheduled(event.toolName)) takeDeviceTicket(event.toolCallId);
     if (!POST_SETTLE_NEUTRAL_TOOLS.has(event.toolName)) postSettleCalls.set(event.toolCallId, ++mobile.postSettleSeq);
     mobile.startedToolCallsCount++;
@@ -286,6 +291,11 @@ export function registerToolEvents(mobile: MobileSession): void {
   });
 
   pi.on("tool_execution_end", async (event, ctx) => {
+    benchTrace("tool_end", {
+      session_id: config.session_id, tool: event.toolName, call_id: event.toolCallId,
+      parent_call_id: event.parentToolCallId ?? null, iteration: mobile.iterations,
+      ok: !(toolFailed(event.result, event.isError) || chainReportedFailure(event.result)),
+    });
     releaseDeviceTicket(event.toolCallId);
     postSettleCalls.delete(event.toolCallId);
     mobile.toolCallsCount++;

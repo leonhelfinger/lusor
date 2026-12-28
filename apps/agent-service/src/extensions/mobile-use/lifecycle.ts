@@ -8,6 +8,7 @@ import {
 } from "./registry.js";
 import type { ModelUpstreamFailureClass } from "./recovery.js";
 import type { MobileSession } from "./session.js";
+import { benchTrace } from "@lusor/local/bench-trace";
 
 export function registerLifecycle(mobile: MobileSession) {
   const {
@@ -71,6 +72,19 @@ export function registerLifecycle(mobile: MobileSession) {
 
   pi.on("message_end", async (event, ctx) => {
     if (event.message.role === "assistant") {
+      benchTrace("model_end", {
+        session_id: config.session_id,
+        provider: event.message.provider ?? null,
+        model: event.message.model ?? null,
+        stop_reason: event.message.stopReason ?? null,
+        input_tokens: event.message.usage?.input ?? null,
+        output_tokens: event.message.usage?.output ?? null,
+        cache_read_tokens: event.message.usage?.cacheRead ?? null,
+        cache_write_tokens: event.message.usage?.cacheWrite ?? null,
+        total_tokens: event.message.usage?.totalTokens ?? null,
+        message_ts: event.message.timestamp ?? null,
+        on_clock_ms: Date.now(),
+      });
       const served = ctx.modelRegistry.find(event.message.provider, event.message.model) ?? ctx.model;
       mobile.lastAssistantInferenceModel = modelSpec(served);
       if ("usage" in event.message && event.message.usage) {

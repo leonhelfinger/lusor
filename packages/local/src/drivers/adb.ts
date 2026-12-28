@@ -20,6 +20,7 @@ import {
   CLIP_HELPER_CLASS, CLIP_HELPER_DEX_BASE64, CLIP_HELPER_DEX_SHA256,
 } from "./android-clip-helper/clip-helper-dex.js";
 import { parseUiautomatorXml, uiautomatorPackage, uiautomatorRotation, type ScreenSize } from "./uiautomator.js";
+import { benchTrace } from "../bench-trace.js";
 
 interface AdbResult {
   code: number;
@@ -298,13 +299,29 @@ export class AdbDriver implements DeviceDriver {
   constructor(readonly serial: string, readonly artifactDir: string, private readonly adbPath = "adb") {}
 
   private async adb(args: string[], signal?: AbortSignal, timeoutMs = DEFAULT_TIMEOUT_MS, maxBytes = MAX_OUTPUT_BYTES): Promise<AdbResult> {
-    const pulled = await boundedStreamPull({
-      source: { kind: "command", command: this.adbPath, args: ["-s", this.serial, ...args] },
-      maxBytes,
-      signal,
-      timeoutMs,
-    });
-    return { code: pulled.code ?? -1, stdout: pulled.data ?? Buffer.alloc(0), stderr: pulled.stderr ?? "", overflowed: pulled.overflowed };
+    const started = performance.now();
+    const op = args[0] === "shell" ? `shell:${(args[1] ?? "unknown").split(/\s+/)[0]}` : (args[0] ?? "adb");
+    try {
+      const pulled = await boundedStreamPull({
+        source: { kind: "command", command: this.adbPath, args: ["-s", this.serial, ...args] },
+        maxBytes,
+        signal,
+        timeoutMs,
+      });
+      benchTrace("adb_cmd", {
+        serial: this.serial, op, timeout_ms: timeoutMs,
+        ms: Math.round((performance.now() - started) * 1000) / 1000,
+        code: pulled.code ?? -1,
+      });
+      return { code: pulled.code ?? -1, stdout: pulled.data ?? Buffer.alloc(0), stderr: pulled.stderr ?? "", overflowed: pulled.overflowed };
+    } catch (error) {
+      benchTrace("adb_cmd", {
+        serial: this.serial, op, timeout_ms: timeoutMs,
+        ms: Math.round((performance.now() - started) * 1000) / 1000,
+        ok: false, error: error instanceof Error ? error.name : "error",
+      });
+      throw error;
+    }
   }
 
   private async shellStep(args: string[], signal?: AbortSignal, timeoutMs?: number): Promise<Step> {

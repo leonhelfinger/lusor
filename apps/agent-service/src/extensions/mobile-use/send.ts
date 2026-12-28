@@ -24,6 +24,7 @@ import {
 } from "@lusor/local/send-guard";
 import type { SendGateRefusal } from "../../screen-guard.js";
 import type { IndexedElement } from "./elements.js";
+import { benchTrace } from "@lusor/local/bench-trace";
 import {
   SEND_REFUSAL_ENTRY,
   type SendRefusalJournalEntry,
@@ -199,7 +200,18 @@ export function createSendGate(mobile: MobileSession) {
     const screenReader = await mobile.screenReaderFor(signal);
     const fresh = screenReader ? await freshScreenRead?.(signal).catch(() => null) ?? null : null;
     const enterJudged = fresh?.unnamedBefore === true && isEnter(verb, params);
-    const tree = screenReader ? (fresh && (fresh.covered || enterJudged) ? fresh.listing : null) : await readTreeNow?.(signal).catch(() => null);
+    let tree: string | null | undefined;
+    if (screenReader) {
+      tree = fresh && (fresh.covered || enterJudged) ? fresh.listing : null;
+    } else {
+      const preReadStarted = performance.now();
+      tree = await readTreeNow?.(signal).catch(() => null);
+      benchTrace("send_gate_preread", {
+        session_id: config.session_id, verb,
+        ms: Math.round((performance.now() - preReadStarted) * 1000) / 1000,
+        ok: Boolean(tree && tree.trim()),
+      });
+    }
     if (!tree || !tree.trim()) {
       const androidBack = config.platform === "android" && verb === "key" && Number(params.keyCode) === 4;
       if (androidBack && fresh?.listing.trim() && sendLike(verb, params, fresh.listing) === null) return null;
