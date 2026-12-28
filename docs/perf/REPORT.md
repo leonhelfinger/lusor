@@ -31,7 +31,7 @@ This branch adds opt-in latency tracing, a reproducible measurement harness (ext
 | `7606d7f` | `perf: overlap startup lock check and first screen read` |
 | `826afc0` | `feat: add opt-in persistent Android engine driver` |
 | `b676140`, `6b02c7e` | `docs: baseline, preliminary results and scripted-model harness results` |
-| (iOS update) | `perf(ios): add paste-based typing and settle-aware reads` — paste for 80+ char replacements, WDA settle metric, tests, docs; results in [IOS.md](IOS.md) |
+| `d0b9667` | `perf(ios): add paste-based typing and settle-aware reads` — paste for 80+ char replacements, WDA settle metric, tests, docs; results in [IOS.md](IOS.md) |
 
 The persistent engine driver is opt-in: set `LUSOR_ANDROID_ENGINE=1` and optionally `LUSOR_ANDROID_ENGINE_DEX=<path to classes.dex>`; otherwise behavior is unchanged. It only handles tree captures and falls back to `AdbDriver` on any failure.
 
