@@ -38,6 +38,7 @@ This branch adds opt-in latency tracing, a reproducible measurement harness (ext
 | `62db3f3` | `fix(ios): restrict paste to Simulator after physical-device validation` — signed WDA run on iPhone 16 Pro (iOS 27.2.1); physical read-only A/B and microbenchmarks in [IOS.md](IOS.md) |
 | `deb7392` | `perf(ios): speed up plain typing on Simulator and physical iPhone` — 700 chars/s default, 280-char Simulator paste threshold, device host-preset paste option; results in [IOS.md](IOS.md) |
 | `081251e` | `perf(ios): remove skill-read round trips and make goto failures actionable` — preloaded app skills, updated Settings skill, faster `phone_goto` failure with visible-row candidates, codemode `wait`/`press`/`goto` argument compatibility; results in [IOS.md](IOS.md) |
+| `f5b8057`, `25b345c` | `fix(ios): cover both Settings appearance labels and allow longer goto scans` + `docs(ios): record round-trip reduction and physical iPhone results` — Display & Brightness on physical iOS 27.2.1, longer explicit-timeout scan budget, full Simulator/incremental/physical results in [IOS.md](IOS.md) |
 
 The persistent engine driver is opt-in: set `LUSOR_ANDROID_ENGINE=1` and optionally `LUSOR_ANDROID_ENGINE_DEX=<path to classes.dex>`; otherwise behavior is unchanged. It only handles tree captures and falls back to `AdbDriver` on any failure.
 

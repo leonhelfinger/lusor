@@ -3534,7 +3534,7 @@ export class DeviceRun {
       }
     };
     const candidates = () => candidateRows.length
-      ? ` Navigation rows on this screen: ${candidateRows.map((row) => JSON.stringify(row)).join(", ")}. Row names can differ by app or iOS version; use one of these names.`
+      ? ` Navigation rows on this screen: ${candidateRows.map((row) => JSON.stringify(row)).join(", ")}. Row names can differ by app or OS version; use one of these names.`
       : "";
     const probe: { failed?: string } = {};
     try {

@@ -11,7 +11,7 @@ This note complements [BASELINE.md](BASELINE.md), [RESULTS.md](RESULTS.md) and [
 - Physical device: **iPhone 16 Pro**, **iOS 27.2.1**, USB + `iproxy 8100 8100`, signed with a personal Apple Development team under temporary local bundle IDs (not committed).
 - Runner: `apps/ios-wda` WebDriverAgent runner (16.5.0), built unsigned for Simulator or signed for the iPhone; answers on `http://127.0.0.1:8100`.
 - Local runner arm: `lusor-local run "<goal>" --wda-url http://127.0.0.1:8100 --model deepseek/deepseek-flash` (default `--read tree`).
-- Baseline worktree: `0c2b93e` (instrumented `main`). Previous treatment: `2b2f843` (fast typing + settle). Final treatment: `081251e` (this pass). All arms use the **same WDA runner build**; the baseline client does not send the new request fields, so the runner's defaults are what it did before.
+- Baseline worktree: `0c2b93e` (instrumented `main`). Previous treatment: `2b2f843` (fast typing + settle). Final treatment: `081251e` + follow-up `f5b8057` (this pass). All arms use the **same WDA runner build**; the baseline client does not send the new request fields, so the runner's defaults are what it did before.
 
 Not comparable to the Android emulator suite or to production AndroidWorld: different device, apps, tasks, harness and model setup.
 
@@ -80,7 +80,7 @@ Artifacts: `ios-live-roundtrips-20261228/`, `ios-live-fast2-20261228/` (typing+s
 
 ### Incremental: previous treatment vs final (`ios-live-roundtrips-inc-20261228`)
 
-Baseline `2b2f843` (fast typing + settle, no round-trip changes) vs final `081251e`, same 7 tasks × 2 arms × 2 reps, same seed. This isolates the round-trip pass from the device-layer typing work.
+Baseline `2b2f843` (fast typing + settle, no round-trip changes) vs the round-trip pass (`081251e`; the `f5b8057` follow-up only adds the second appearance label and a longer scan cap for larger explicit timeouts), same 7 tasks × 2 arms × 2 reps, same seed. This isolates the round-trip pass from the device-layer typing work.
 
 - **28/28 runs succeeded** (14/14 each), zero harness errors or timeouts.
 - Paired wall speedup: **1.43× geometric mean (95% CI 1.24–1.66×)**, median **1.39×**, **85.7%** of pairs faster, sign-flip **p=0.0002**; suite-total **1.573×**.
@@ -142,7 +142,7 @@ These tasks do not type, so the microbenchmarks above are the evidence for the p
 
 ### Read-only round-trip validation (previous treatment vs final)
 
-Run: `benchmarks/local/results/ios-device-roundtrips-inc-20261228/`. Previous treatment `2b2f843` vs final (preloaded skill, updated Settings skill, goto/codemode fixes); 3 read-only Settings About tasks × 2 arms × 2 reps = 12 runs. Sign-in/typing scripts were not used on the personal phone.
+Run: `benchmarks/local/results/ios-device-roundtrips-inc-20261228/`. Previous treatment `2b2f843` vs final (`081251e` + `f5b8057`: preloaded skill, updated Settings skill, goto/codemode fixes); 3 read-only Settings About tasks × 2 arms × 2 reps = 12 runs. Sign-in/typing scripts were not used on the personal phone.
 
 - **6/6 baseline and 6/6 treatment** succeeded, zero harness errors.
 - Paired wall **1.211× geometric mean (95% bootstrap CI 1.131–1.298×)**, median **1.212×**, sign-flip **p=0.031**; median wall **5.72 s → 4.54 s**.
