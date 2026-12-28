@@ -626,7 +626,15 @@ static const double LusorSwipeCatchHoldDefaultMs = 150.;
   NSString *rect = [self optionalStringParam:@[@"rect"] from:request.arguments];
   BOOL clear = [self optionalBoolParam:@[@"clear"] from:request.arguments defaultValue:NO];
   BOOL reuseFocus = [self reuseFocusRequested:request];
+#if TARGET_OS_SIMULATOR
   BOOL paste = [self optionalBoolParam:@[@"paste"] from:request.arguments defaultValue:NO];
+#else
+  // A physical UI-test runner's UIPasteboard write is not visible to the app
+  // under test (verified on iPhone 16 Pro, iOS 27.2.1): Command-A selects the
+  // field, but Command-V pastes nothing. Keep synthesized typing on devices;
+  // the Simulator path is the one validated for paste.
+  BOOL paste = NO;
+#endif
 
   if (![LusorDenylistFFI validateVerb:@"type" error:&error]
       || ![LusorDenylistFFI validateText:text error:&error]) {

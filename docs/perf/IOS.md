@@ -1,8 +1,8 @@
 # iOS latency results — iPhone 18 Pro Simulator
 
-**Date:** 2026-12-28 · **Branch:** `perf/latency-speedup` (PR #155) · **Status:** iOS microbenchmarks + live DeepSeek A/B complete
+**Date:** 2026-12-28 · **Branch:** `perf/latency-speedup` (PR #155) · **Status:** Simulator microbenchmarks + live DeepSeek A/B complete; physical iPhone 16 Pro validation complete
 
-This note complements [BASELINE.md](BASELINE.md), [RESULTS.md](RESULTS.md) and [REPORT.md](REPORT.md), which cover the Android emulator work. It measures the **open-source local runner on an iOS Simulator**, not Lusor's production iOS harness and not a physical iPhone.
+This note complements [BASELINE.md](BASELINE.md), [RESULTS.md](RESULTS.md) and [REPORT.md](REPORT.md), which cover the Android emulator work. It measures the **open-source local runner on an iPhone 18 Pro Simulator and on a physical iPhone 16 Pro**, not Lusor's production iOS harness.
 
 ## Scope and setup
 
@@ -19,10 +19,10 @@ Not comparable to the Android emulator suite or to production AndroidWorld: diff
 
 The branch already carried shared improvements that now also run on iOS: startup lock-check/screen-read overlap, send-gate tree reuse while `sendTreeFresh`, screen-read elision enabled by default (`LUSOR_ELIDE_SCREEN_READS=off` to opt out), and `--trace`. Two iOS-specific paths were added:
 
-1. **Paste for long replacement text.** When a plain (non-secret, non-stealth) `type` has `clear: true`, no control characters, and is **80+ characters**, the agent sets `paste: true`. The runner (`apps/ios-wda`) selects the focused field's text with Command-A (sent twice to absorb the first dropped synthesized key after focus) and sends a pasteboard-backed Command-V instead of synthesizing every character. Short strings keep normal typed input; secrets never use the paste route. The agent's existing read-back still verifies the field.
+1. **Paste for long replacement text — Simulator only.** When a plain (non-secret, non-stealth) `type` has `clear: true`, no control characters, and is **80+ characters**, the agent sets `paste: true`. On the Simulator the runner (`apps/ios-wda`) selects the focused field's text with Command-A (sent twice to absorb the first dropped synthesized key after focus) and sends a pasteboard-backed Command-V instead of synthesizing every character. **On a physical iPhone this does not work:** the UI-test runner's `UIPasteboard` write was not visible to the app under test, so Command-A selected the field but Command-V pasted nothing. The device build now ignores `paste` and keeps synthesized typing. Short strings keep normal typed input; secrets never use the paste route. The agent's existing read-back still verifies the field.
 2. **Settle-driven post-action waits.** `get_ui_state` requests ask the runner for `settle: true`. The runner waits for the foreground app to go idle (bounded at 1.2 s) before snapshotting and reports `metrics.settle`; when the wait actually settled, the agent skips the fixed 1 s post-action sleep and lets the next tree read carry the settle check. The flag is only set from the runner's `settled: true` report or the native tunnel route.
 
-The runner changes are in `apps/ios-wda/Lusor/LusorAgentCommands.m`; the client changes are in `packages/local/src/drivers/wda.ts`, `apps/agent-service/src/extensions/mobile-use/ios.ts` and `dispatch.ts`.
+The runner changes are in `apps/ios-wda/Lusor/LusorAgentCommands.m`; the client changes are in `packages/local/src/drivers/wda.ts`, `apps/agent-service/src/extensions/mobile-use/ios.ts` and `dispatch.ts`. The physical-device finding was verified on 2026-12-28 with a signed Personal Team build on an iPhone 16 Pro (iOS 27.2.1) over USB + `iproxy`.
 
 ## Tier 1 — deterministic microbenchmarks (no model)
 
@@ -98,14 +98,45 @@ To remove model-step variance, two fixed scripts were executed through the real 
 
 These short sequences show **no scripted speedup**: the baseline's codemode path already avoids a fixed sleep after taps, and the 86-char paste case only breaks even with typed input. The deterministic win on this simulator is the 200-character typing case above (2.68×); the live suite adds directional end-to-end evidence with no regressions.
 
+## Physical iPhone validation (iPhone 16 Pro, iOS 27.2.1)
+
+After the Simulator results above, the signed `apps/ios-wda` runner was built for and run on a physical **iPhone 16 Pro** (iOS 27.2.1) over USB + `iproxy` on 2026-12-28. The runner was signed with a personal Apple Development team under temporary local bundle IDs (`com.leonhelfinger.wda.*`; not committed). Tests were read-only/non-persistent: Settings search typing, Wi-Fi page navigation, and three Settings → About answer tasks.
+
+**Key real-device finding:** paste is **not** available on physical iPhones with this mechanism. Command-A selected the field (visible selection handles), but the test runner's `UIPasteboard` write did not reach Settings and Command-V pasted nothing; setting the device pasteboard externally via `devicectl` made the paste menu appear, confirming the write was the blocker. The runner now guards the paste path with `TARGET_OS_SIMULATOR`; device builds ignore `paste` and synthesize typing, so behavior stays correct.
+
+### Microbenchmarks (2 reps, no model; same USB device/runner)
+
+| Metric | Baseline | Treatment | Ratio |
+| --- | ---: | ---: | ---: |
+| `devices` startup | 166 ms | 183 ms | 0.91× (noise) |
+| State read (warm) | 247 ms | 260 ms | 0.95× |
+| Screenshot | 122 ms | 127 ms | 0.96× |
+| Tap navigation | 332 ms | 334 ms | 0.99× |
+| Type 60 chars with clear | 1,787 ms | 1,800 ms | 0.99× |
+| Type 200 chars with clear | 4,512 ms | 4,510 ms | 1.00× |
+
+Physical typing is unchanged because paste is Simulator-only; the real device is also slower than the Simulator on state reads (~250 ms vs ~100 ms) and screenshots (~122 ms vs ~80 ms), while raw taps are similar (~330 ms).
+
+### Read-only live DeepSeek A/B (3 tasks × 2 arms × 2 reps = 12 runs)
+
+Setup opens Settings → General for both arms; the prompt asks for the iOS version, model name or model number from About. Baseline **6/6** and treatment **6/6** succeeded, with no harness errors.
+
+- Paired wall speedup: **1.11× geometric mean (95% bootstrap CI 1.02–1.20×)**; median **1.15×**; sign-flip p=0.096 (6 pairs, small n).
+- Median wall: **6.85 s → 5.86 s**.
+- Per pair: 1.25×, 1.21×, 1.08×, 1.22×, 0.94×, 1.02×.
+
+This is consistent with the settle path trimming fixed post-action waits on the device; it is small and only covers read-only Settings tasks. Reminders/Safari write tasks were intentionally not run on the personal phone, and this is still not production traffic or a canary.
+
+Raw runs: `benchmarks/local/results/ios-device-20261228/`; harness: `benchmarks/local/ios_device_bench.py`. Screen artifacts were kept in `/tmp` and not stored in the results.
+
 ## Limitations
 
 - **One Simulator and one model**, 7 tasks, 2 reps; the live suite is small and model step-count variance is visible in the per-task pairs. Microbenchmarks are deterministic, but they do not cover app launches or multi-step navigation with real model timing.
 - **Paste threshold:** only 80+ character replacements use paste. 60-character typing is unchanged (1.02×). The runner selects all with Command-A, which has no reliable append proof, so shorter strings and appends stay on synthesized typing.
-- **Simulator-only:** no physical iPhone. WDA/Xcode simulator timing differs from a USB-connected phone, and the runner build requires Xcode + Rust. Real-device paste, keyboard layout/locale behaviour, and WDA startup should be re-checked on hardware.
+- **Simulator + one physical iPhone:** the Simulator is the main evidence; a physical iPhone 16 Pro (iOS 27.2.1) passed read-only Settings checks and microbenchmarks with a signed personal-team runner. It did **not** cover Reminders/Safari writes, other iPhones/iOS versions, battery/thermal behavior, or production telemetry. Paste is currently Simulator-only: the physical runner's `UIPasteboard` write was not visible to the app under test, so the device build falls back to typed input. A production paste mechanism on device would need a different route (e.g., a host/CoreDevice pasteboard path or a controlled edit-menu paste).
 - **Setup details:** Reminders first-run/iCloud prompts are dismissed once; the suite deletes the target reminder before each arm and opens `https://example.com` before each Safari task. These setup actions are outside the measured wall time.
 - iOS Simulator state reads can take longer right after a launch/navigation; the settle bound is 1.2 s, and if it times out the agent falls back to its old fixed-delay behaviour on the next action.
-- Raw artifacts and the iOS benchmark harness live outside the repository in the project workspace (`benchmarks/local/ios_microbench.py`, `ios_suite.py`, `lib/ios_*`, `results/ios-*`).
+- Raw artifacts and the iOS benchmark harness live outside the repository in the project workspace (`benchmarks/local/ios_microbench.py`, `ios_suite.py`, `ios_device_bench.py`, `lib/ios_*`, `results/ios-*`).
 
 ## Reproduce
 
@@ -135,4 +166,9 @@ python3 ios_suite.py --arms baseline,treatment \
   --arm-repo baseline=../lusor-baseline --arm-repo treatment=../lusor \
   --reps 2 --model deepseek/deepseek-flash \
   --out-dir results --run-id ios-live-20261228
+
+# physical iPhone (signed WDA runner on USB + iproxy, then):
+python3 ios_device_bench.py --arms baseline,treatment \
+  --arm-repo baseline=../lusor-baseline --arm-repo treatment=../lusor \
+  --mode micro,live --reps 2 --out-dir results --run-id ios-device-20261228
 ```

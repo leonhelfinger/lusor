@@ -29,7 +29,7 @@ The runner returns HTTP 403 for routes outside this list, including WebDriver se
 
 Two optional request fields support faster local runs without changing the default behaviour:
 
-- `POST /inputs/type` accepts `paste: true`. For a plain (non-secret) request with `clear: true` and text without control characters, the runner selects the focused field's text and pastes the pasteboard value instead of synthesizing every character. The caller's read-back still verifies the field. The secret route ignores `paste`.
+- `POST /inputs/type` accepts `paste: true`. For a plain (non-secret) request with `clear: true` and text without control characters, the runner selects the focused field's text and pastes the pasteboard value instead of synthesizing every character. The caller's read-back still verifies the field. The secret route ignores `paste`. **Simulator-only:** on a physical iPhone (tested on iPhone 16 Pro, iOS 27.2.1) a UI-test runner's `UIPasteboard` write was not visible to the app under test, so Command-V pasted nothing; the device build ignores `paste` and keeps synthesized typing.
 - `POST /state` (and `/vision/a11y`) accepts `settle: true` and optionally `idle_timeout_ms` (default `1200`, capped at `1500`). It waits for the foreground app to go idle before taking the snapshot and reports `metrics.settle` (`settled`, `idle_ms`, `timeout_ms`, `ran`). Callers can use that to skip a fixed sleep after an action.
 
 If the runner cannot put the accessibility timeout back after a bounded read, it retries once. Until the timeout is back, the gesture, input, list and `/nav/back` routes answer HTTP 503 `ax_timeout_unrestored` and send nothing. Each of those requests tries the restore again first.

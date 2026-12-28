@@ -108,3 +108,12 @@ Full report: [IOS.md](IOS.md). Raw runs: `benchmarks/local/results/ios-micro-202
 **Live DeepSeek A/B (7 tasks × 2 arms × 2 reps, 28 runs):** **28/28 success (14/14 each arm)**, zero regressions/harness errors/timeouts; paired wall geometric-mean **1.21× (95% CI 0.94–1.61×)**, median 0.98×, 50% of pairs faster, suite-total **1.23×**, sign-flip p=0.21. Median completed wall 16.3 s → 8.8 s. Model step-count variance dominates several pairs (I03: 0.71× and 3.93×; I07: 2.59× and 0.67×). Per-tool trace medians: `phone_tap` 1,537 → 803 ms; `phone_type` 2,986 → 2,742 ms; `phone_snapshot` 130 → 126 ms.
 
 **Scripted fixed-action check (3 reps):** Settings dark toggle 2,993 → 3,124 ms (0.96×); Reminders long title 7,508 → 7,491 ms (1.00×); both 3/3 success. No scripted speedup on short codemode sequences; the clear iOS win is long text entry, and the live suite shows no regression with a noisy positive direction.
+
+
+## Physical iPhone validation (iPhone 16 Pro, iOS 27.2.1) — read-only
+
+Run: `benchmarks/local/results/ios-device-20261228/`; harness `benchmarks/local/ios_device_bench.py`. Signed WDA runner over USB + `iproxy` (personal team, temporary local bundle IDs).
+
+- **Paste is Simulator-only:** on device, Command-A selected the field but the WDA runner's `UIPasteboard` write never reached Settings and Command-V pasted nothing (setting the device pasteboard externally via `devicectl` made Paste appear). The runner now ignores `paste` on physical builds and synthesizes typing.
+- **Microbenchmarks (2 reps):** flat — startup 166→183 ms (noise), state read 247→260 ms, screenshot 122→127 ms, tap nav 332→334 ms, type 60 1,787→1,800 ms, type 200 **4,512→4,510 ms**.
+- **Read-only Settings About live A/B (3 tasks × 2 arms × 2 reps):** baseline **6/6**, treatment **6/6**, zero harness errors; paired wall **1.11× geometric mean (95% CI 1.02–1.20×)**, median **1.15×**, sign-flip p=0.096; median wall 6.85 s → 5.86 s. Pairs: 1.25×, 1.21×, 1.08×, 1.22×, 0.94×, 1.02×. Small n and read-only only; no production/canary claim.
