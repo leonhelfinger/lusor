@@ -7,7 +7,7 @@
 ## What was measured
 
 1. **Tier 0 — published production trace analysis** (offline): all 116 tasks of Lusor's 2026-11-09 AndroidWorld run, using the public `lusor-ai/androidworld` data. Reconstructed by the project's external analyzer; public raw data is at `https://github.com/lusor-ai/androidworld`.
-2. **Tier 1 — deterministic microbenchmarks** of the current open-source runner on the emulator above, with the instrumentation commit only (`bench/baseline-instrumented`, `a4d7900`). No model key is used. Raw results were produced by the project's external benchmark harness (`benchmarks/local/results/micro-baseline-20261228/` in the working workspace; not part of this repository).
+2. **Tier 1 — deterministic microbenchmarks** of the current open-source runner on the emulator above, with the instrumentation commit only (`bench/baseline-instrumented`, `ca609fc`). No model key is used. Raw results were produced by the project's external benchmark harness (`benchmarks/local/results/micro-baseline-20261228/` in the working workspace; not part of this repository).
 3. **Preliminary treatment spot checks** (smaller n; same emulator) on the `perf/latency-speedup` branch. See [RESULTS.md](RESULTS.md).
 
 ## Tier 0 — where production time went (verified)

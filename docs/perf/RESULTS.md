@@ -1,6 +1,6 @@
 # Preliminary results — treatment branch (microbenchmarks only)
 
-**Status:** live pilot and final 19-task confirmation complete · **Treatment:** local branch `perf/latency-speedup` · **Baseline:** instrumented `main` @ `a4d7900` (Tier 1 microbench) / `0c2b93e` (E2E baseline worktree)  
+**Status:** live pilot and final 19-task confirmation complete · **Treatment:** local branch `perf/latency-speedup` · **Baseline:** instrumented `main` @ `ca609fc` (Tier 1 microbench) / `0c2b93e` (E2E baseline worktree)  
 **Scope:** open-source local runner on the Pixel 6 Android 14 emulator described in [BASELINE.md](BASELINE.md). Live-agent numbers below are real DeepSeek Flash runs on the local 23-task suite, not AndroidWorld or production.
 
 ## Tier 1 microbenchmark spot checks
@@ -68,15 +68,15 @@ Run: `benchmarks/local/results/final-live-20261228` · same emulator, snapshot `
 
 ## What changed on this branch (so far)
 
-1. **`perf: add opt-in latency trace for local runs`** (`a4d7900`) — `--trace <file>` / `LUSOR_BENCH_TRACE` JSONL with run/session/model/tool/guard/settle/ADB timings; no behavior change when off.
-2. **`perf: trace send-check model calls and compaction`** (`4b8cca8`) — auxiliary model + compaction events.
-3. **`perf: paste long ASCII text and classify adb type timeouts`** (`2268f2e`) — ASCII lines ≥24 chars paste via clipboard; adb timeouts carry `failure:"timed_out"` and `input text` is capped at 10 s.
-4. **`perf: reuse a single slow UI capture for adaptive settle`** (`4a8c5db`) — when a second capture can't fit inside the settle budget, the first capture is reused instead of sleeping and reading twice.
-5. **`perf: faster Android engine typing with accessibility fallback`** (`8c29232`) — DEX plain key delay 20→10 ms / shift step 4→2 ms; APK replace-style typing prefers accessibility `ACTION_SET_TEXT` with DEX fallback.
-6. **`perf: skip redundant guard probes and send-gate pre-reads`** (`2732dfd`) — local foreground guard uses the last read's app; send-gate reuses a fresh tree for up to 10 s while `sendTreeFresh`.
-7. **`perf: elide earlier Android screen reads`** (`d4edcd5`) — block elision (keep 2, elide 8) now covers Android screen JSON from `phone_*` and `codemode`; enabled by default with `LUSOR_ELIDE_SCREEN_READS=off` opt-out.
-8. **`perf: overlap startup lock check and first screen read`** (`b4a5777`) — initial capture runs alongside the lock probe and aborts if locked.
-9. **`feat: add opt-in persistent Android engine driver`** (`0ccfdcb`) — `LUSOR_ANDROID_ENGINE=1` (+ optional `LUSOR_ANDROID_ENGINE_DEX=<classes.dex>`) routes tree captures through a persistent `LocalMain serve-stdin` process and falls back to adb; only captures use the engine (all other actions remain on `AdbDriver`).
+1. **`perf: add opt-in latency trace for local runs`** (`ca609fc`) — `--trace <file>` / `LUSOR_BENCH_TRACE` JSONL with run/session/model/tool/guard/settle/ADB timings; no behavior change when off.
+2. **`perf: trace send-check model calls and compaction`** (`e9cc620`) — auxiliary model + compaction events.
+3. **`perf: paste long ASCII text and classify adb type timeouts`** (`2f81be8`) — ASCII lines ≥24 chars paste via clipboard; adb timeouts carry `failure:"timed_out"` and `input text` is capped at 10 s.
+4. **`perf: reuse a single slow UI capture for adaptive settle`** (`778a431`) — when a second capture can't fit inside the settle budget, the first capture is reused instead of sleeping and reading twice.
+5. **`perf: faster Android engine typing with accessibility fallback`** (`7f9aa7b`) — DEX plain key delay 20→10 ms / shift step 4→2 ms; APK replace-style typing prefers accessibility `ACTION_SET_TEXT` with DEX fallback.
+6. **`perf: skip redundant guard probes and send-gate pre-reads`** (`812c837`) — local foreground guard uses the last read's app; send-gate reuses a fresh tree for up to 10 s while `sendTreeFresh`.
+7. **`perf: elide earlier Android screen reads`** (`ef83d48`) — block elision (keep 2, elide 8) now covers Android screen JSON from `phone_*` and `codemode`; enabled by default with `LUSOR_ELIDE_SCREEN_READS=off` opt-out.
+8. **`perf: overlap startup lock check and first screen read`** (`7606d7f`) — initial capture runs alongside the lock probe and aborts if locked.
+9. **`feat: add opt-in persistent Android engine driver`** (`826afc0`) — `LUSOR_ANDROID_ENGINE=1` (+ optional `LUSOR_ANDROID_ENGINE_DEX=<classes.dex>`) routes tree captures through a persistent `LocalMain serve-stdin` process and falls back to adb; only captures use the engine (all other actions remain on `AdbDriver`).
 
 Tests at this point: **153 local + 274 agent-service pass**, typecheck/check pass, engine DEX builds, APK debug build succeeds.
 

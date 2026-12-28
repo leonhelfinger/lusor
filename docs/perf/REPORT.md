@@ -20,16 +20,16 @@ This branch adds opt-in latency tracing, a reproducible measurement harness (ext
 
 | Commit | Change |
 |---|---|
-| `a4d7900` | `perf: add opt-in latency trace for local runs` — `--trace <file>` / `LUSOR_BENCH_TRACE` JSONL; no-op when off |
-| `4b8cca8` | `perf: trace send-check model calls and compaction` |
-| `2268f2e` | `perf: paste long ASCII text and classify adb type timeouts` |
-| `4a8c5db` | `perf: reuse a single slow UI capture for adaptive settle` |
-| `8c29232` | `perf: faster Android engine typing with accessibility fallback` |
-| `2732dfd` | `perf: skip redundant guard probes and send-gate pre-reads` |
-| `d4edcd5` | `perf: elide earlier Android screen reads` |
-| `b4a5777` | `perf: overlap startup lock check and first screen read` |
-| `0ccfdcb` | `feat: add opt-in persistent Android engine driver` |
-| `f699776`, `ae42b50` | `docs: baseline, preliminary results and scripted-model harness results` |
+| `ca609fc` | `perf: add opt-in latency trace for local runs` — `--trace <file>` / `LUSOR_BENCH_TRACE` JSONL; no-op when off |
+| `e9cc620` | `perf: trace send-check model calls and compaction` |
+| `2f81be8` | `perf: paste long ASCII text and classify adb type timeouts` |
+| `778a431` | `perf: reuse a single slow UI capture for adaptive settle` |
+| `7f9aa7b` | `perf: faster Android engine typing with accessibility fallback` |
+| `812c837` | `perf: skip redundant guard probes and send-gate pre-reads` |
+| `ef83d48` | `perf: elide earlier Android screen reads` |
+| `7606d7f` | `perf: overlap startup lock check and first screen read` |
+| `826afc0` | `feat: add opt-in persistent Android engine driver` |
+| `b676140`, `6b02c7e` | `docs: baseline, preliminary results and scripted-model harness results` |
 
 The persistent engine driver is opt-in: set `LUSOR_ANDROID_ENGINE=1` and optionally `LUSOR_ANDROID_ENGINE_DEX=<path to classes.dex>`; otherwise behavior is unchanged. It only handles tree captures and falls back to `AdbDriver` on any failure.
 
