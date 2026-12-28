@@ -1,7 +1,7 @@
 # Preliminary results — treatment branch (microbenchmarks only)
 
-**Status:** in progress · **Treatment:** local branch `perf/latency-speedup` @ `0ccfdcb` · **Baseline:** instrumented `main` @ `a4d7900` (Tier 1 microbench) / `0c2b93e` (E2E baseline worktree)  
-**Scope:** open-source local runner on the Pixel 6 Android 14 emulator described in [BASELINE.md](BASELINE.md). **No live-model E2E results exist yet** (waiting for `DEEPSEEK_API_KEY`); these numbers are microbenchmark proxies and small-n treatment spot checks.
+**Status:** live pilot and final 19-task confirmation complete · **Treatment:** local branch `perf/latency-speedup` · **Baseline:** instrumented `main` @ `a4d7900` (Tier 1 microbench) / `0c2b93e` (E2E baseline worktree)  
+**Scope:** open-source local runner on the Pixel 6 Android 14 emulator described in [BASELINE.md](BASELINE.md). Live-agent numbers below are real DeepSeek Flash runs on the local 23-task suite, not AndroidWorld or production.
 
 ## Tier 1 microbenchmark spot checks
 
@@ -17,7 +17,7 @@
 
 **Parity check:** on the Settings home screen, the engine-backed capture returned 62 elements vs 63 from `AdbDriver`; the only difference was an unlabeled `android:id/statusBarBackground` node. The engine-derived package (`com.android.settings`) matched, and a tool-path `phone.tap({text:"Battery"})` + `phone.snapshot()` succeeded.
 
-**Not yet proven:** adaptive settle (H1), send-gate/guard changes (H5), Android read elision (H6), startup overlap (H8), and the APK typing preference need live-agent E2E success checks. Microbench M4 had only 5/30 valid samples per variant in baseline (benchmark cell state-reset bug); it is not used for claims.
+Live-agent validation is covered below. Microbench M4 had only 5/30 valid samples per variant in baseline (benchmark cell state-reset bug); it is not used for claims.
 
 ## Scripted-model harness check (no API key; not an LLM benchmark)
 
@@ -29,7 +29,42 @@ To exercise the real agent loop before the DeepSeek key was available, a local O
 | Treatment, engine off | yes | 17,011 ms | 0 | 15 |
 | Treatment, engine on | yes | **9,207 ms** | 0 | 7 |
 
-With 6.4 s of scripted model delay in every arm, the remaining tool/harness time falls from ~12.7 s to ~2.8 s with the engine (about 4.5× less non-model time); the total is 2.07× faster. The `send_gate_preread` event disappearing on treatment confirms the send-gate reuse change is active, and all three runs completed the same task with the same model context budget. Live DeepSeek accuracy/speed remains to be measured.
+With 6.4 s of scripted model delay in every arm, the remaining tool/harness time falls from ~12.7 s to ~2.8 s with the engine (about 4.5× less non-model time); the total is 2.07× faster. The `send_gate_preread` event disappearing on treatment confirms the send-gate reuse change is active, and all three runs completed the same task with the same model context budget. Live DeepSeek results follow below.
+
+## Live DeepSeek pilot (23 tasks × 2 arms × 1 rep)
+
+Run: `benchmarks/local/results/pilot-live-20261228` · model `deepseek/deepseek-flash`, default `thinking=low`, local runner default `--read tree`, 300 s task timeout, snapshot `clean`, treatment env `LUSOR_ANDROID_ENGINE=1`.
+
+- **46/46 runs completed** with zero harness errors.
+- Success: **baseline 14/23 (60.9%)**, **treatment 17/23 (73.9%)**; no task success regression; non-inferiority guardrail passed (diff +13.0 pp, 95% CI [0, 26.1]).
+- Paired per-task geometric-mean speedup **2.07× (95% CI 1.55–2.87×)**; median ratio **1.77×**; 95.7% of tasks faster; sign-flip p=0.0001. Suite-total speedup 2.30×.
+- Trace medians per run: `adb_cmd` **60.6 s → 6.2 s**; send-gate pre-read **8.41 s → 0.006 s**; top-level tools 82.9 s → 32.3 s; initial screen 2.17 s → 0.42 s; model gaps stayed comparable (17.0 s → 16.0 s).
+- Verdict from the harness analyzer: **SPEEDUP CONFIRMED** (scope: open-source local runner, this emulator/suite/model). Raw: `summary.json`, `summary.md`, `REPORT.md`, `runs.jsonl` and traces under the run directory.
+
+### Pilot-identified harness issues and follow-up
+
+The pilot surfaced fixture issues, which were fixed and re-checked before the confirmation run:
+
+- **G09 (auto-rotate) and G11 (brightness):** invalid on this image with the local safety guard — Settings has no Auto-rotate row, and Quick Settings actions are refused as SystemUI/lock-uncertain. Excluded from the valid-task confirmation set; both arms had failed.
+- **G10 (largest font):** this Android 14 image's largest font scale is **2.0**, not the 1.3 the harness originally expected. Grader/golden fixed and revalidated (23/23 clean-fail, 17/17 goldens). Rerun: baseline pass 57.1 s, treatment pass 25.7 s.
+- **G23 (contact + SMS):** baseline had failed because the one-minute screen timeout locked the emulator mid-task. Baseline timeout increased to 10 min and clean snapshot refreshed; rerun passed both arms (baseline 101.3 s, treatment 48.7 s).
+- **G13 (stopwatch):** treatment's own UI state shows the stopwatch running with Pause/Lap, but the harness's `uiautomator dump` grader returned no nodes while the stopwatch was animating — a grader limitation; excluded from the valid set with that note.
+- **G22 (camera):** neither arm produced a JPG file on this emulator image; excluded as an image/setup limitation.
+- **G07 (24-hour format):** both arms genuinely failed to change `secure/time_12_24`; retained in the valid set as a task both arms fail (no regression).
+
+Rerun artifacts: `benchmarks/local/results/rerun-fixed-20261228/`; validation: `results/validate-20261228-v2/validation.json`.
+
+## Final live confirmation (19 valid tasks × 2 arms × 1 rep)
+
+Run: `benchmarks/local/results/final-live-20261228` · same emulator, snapshot `clean` (refreshed), model `deepseek/deepseek-flash`, default thinking low, 300 s per-task timeout, treatment `LUSOR_ANDROID_ENGINE=1`. Valid-task set excludes G09, G11 (SystemUI/Quick Settings-only tasks blocked by the safety guard on this image), G13 (animated stopwatch not readable by the harness `uiautomator dump` grader) and G22 (no JPG produced on either arm); G07 remains in the set and fails on both arms.
+
+- **38/38 runs covered, zero harness errors.** Success: **baseline 16/19 (84.2%)**, **treatment 18/19 (94.7%)**; success non-inferiority PASS (+10.5 pp, 95% CI [0, 26.3]); no task-level success regression.
+- Paired per-task geometric-mean speedup **1.77× (95% CI 1.45–2.32×)**; median ratio **1.55×**; **19/19 tasks faster**; sign-flip p=0.0001. Suite-total ratio **2.08×**.
+- Median wall per task: **baseline 62.1 s → treatment 38.8 s**; p90 146.9 s → 64.0 s.
+- Trace medians per run: `adb_cmd` **44.6 s → 5.2 s**; send-gate pre-read **6.66 s → 0.21 s**; top-level tools 76.1 s → 32.0 s; initial screen 2.08 s → 0.22 s. Model-gap sums were 13.8 s → 15.1 s (not reduced — the win is device/harness time).
+- Fast-path subset: 1.78×; holdout subset: 1.62×; non-holdout: 1.82× (all tasks faster).
+- Baseline timeouts on G01 and G18 (300 s cap) both passed on treatment (26.8 s and 65.7 s). G07 (24-hour format) failed on both arms; treatment parked waiting for human input, baseline finished with the setting unchanged.
+- Tokens/cost are not compared here: provider-reported cost was 0.0 (not exposed by this local path) and treatment runs completed more tasks. Use wall-clock and success guardrails, not token totals, for this comparison.
 
 ## What changed on this branch (so far)
 
