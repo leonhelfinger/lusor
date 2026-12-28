@@ -672,6 +672,11 @@ async function driverFor(target: Target, artifactDir: string): Promise<DeviceDri
     const { WdaDriver } = await import("@lusor/local/drivers/wda");
     return new WdaDriver(target.wdaUrl, artifactDir, target.boundRunner !== undefined ? { runnerInstanceId: target.boundRunner } : {});
   }
+  const useEngine = ["1", "true", "on"].includes((process.env.LUSOR_ANDROID_ENGINE ?? "").trim().toLowerCase());
+  if (useEngine) {
+    const { AndroidEngineDriver } = await import("@lusor/local/drivers/android-engine");
+    return new AndroidEngineDriver(target.serial, artifactDir);
+  }
   const { AdbDriver } = await import("@lusor/local/drivers/adb");
   return new AdbDriver(target.serial, artifactDir);
 }
@@ -702,6 +707,8 @@ export async function runOn(
       driver, silent: true,
     });
   } finally {
+    const close = (driver as DeviceDriver & { close?: () => Promise<void> }).close;
+    if (typeof close === "function") await close.call(driver).catch(() => undefined);
     console.log = log;
     console.info = info;
     console.debug = debug;
