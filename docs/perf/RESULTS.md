@@ -19,6 +19,18 @@
 
 **Not yet proven:** adaptive settle (H1), send-gate/guard changes (H5), Android read elision (H6), startup overlap (H8), and the APK typing preference need live-agent E2E success checks. Microbench M4 had only 5/30 valid samples per variant in baseline (benchmark cell state-reset bug); it is not used for claims.
 
+## Scripted-model harness check (no API key; not an LLM benchmark)
+
+To exercise the real agent loop before the DeepSeek key was available, a local OpenAI-compatible mock served a fixed four-call trajectory (`phone_open` Settings → `phone_tap` Battery → `phone_snapshot` → `done`) with an artificial 1.6 s delay before each model reply. Proposal pins explicitly said this mock is not a model and its latency is fabricated; it only validates behavior and isolates harness/tool cost.
+
+| Arm | Success | Wall | `send_gate_preread` | `adb_cmd` events |
+|---|---|---:|---:|---:|
+| Baseline (`main` + instrumentation) | yes (`done` accepted) | 19,069 ms | 1 | 18 |
+| Treatment, engine off | yes | 17,011 ms | 0 | 15 |
+| Treatment, engine on | yes | **9,207 ms** | 0 | 7 |
+
+With 6.4 s of scripted model delay in every arm, the remaining tool/harness time falls from ~12.7 s to ~2.8 s with the engine (about 4.5× less non-model time); the total is 2.07× faster. The `send_gate_preread` event disappearing on treatment confirms the send-gate reuse change is active, and all three runs completed the same task with the same model context budget. Live DeepSeek accuracy/speed remains to be measured.
+
 ## What changed on this branch (so far)
 
 1. **`perf: add opt-in latency trace for local runs`** (`a4d7900`) — `--trace <file>` / `LUSOR_BENCH_TRACE` JSONL with run/session/model/tool/guard/settle/ADB timings; no behavior change when off.
