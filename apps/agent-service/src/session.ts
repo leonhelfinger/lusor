@@ -12,6 +12,7 @@ import {
 } from "@earendil-works/pi-coding-agent";
 import type { AssistantMessage, Model, ModelThinkingLevel, Usage } from "@earendil-works/pi-ai";
 import type { RunConfig } from "./types.js";
+import { benchTrace } from "@lusor/local/bench-trace";
 import {
   FALLBACK_OVER_CAP_ERROR,
   hasRegisteredModelProvider,
@@ -782,7 +783,30 @@ async function constructSession(
       createMobileUseExtension(sessionEnv, { catalogInstaller: createCatalogInstallProvider(sessionEnv), stopSignal: opts?.signal, onBilledGeneration: analytics?.generation, screenshotSink: analytics?.screenshots,
         transcript: sessionManager, requestAudit, startupUsage, sessionStartedAt, deviceDriver: opts?.deviceDriver,
         piRetriesModel: () => settingsManager.getRetrySettings().enabled, systemProbeJudge: defaultTurnJudge,
-        sendCheckModel: { model, completeSimple: (m, ctx, o) => modelRuntime.completeSimple(m, ctx, o) } }),
+        sendCheckModel: {
+          model,
+          completeSimple: async (m, ctx, o) => {
+            const started = performance.now();
+            try {
+              const reply = await modelRuntime.completeSimple(m, ctx, o);
+              benchTrace("aux_model_end", {
+                session_id: req.session_id, purpose: "send_check", model: m.id, provider: m.provider,
+                ms: Math.round((performance.now() - started) * 1000) / 1000, ok: true,
+                stop_reason: reply.stopReason ?? null,
+                input_tokens: reply.usage?.input ?? null, output_tokens: reply.usage?.output ?? null,
+                cache_read_tokens: reply.usage?.cacheRead ?? null, cache_write_tokens: reply.usage?.cacheWrite ?? null,
+              });
+              return reply;
+            } catch (error) {
+              benchTrace("aux_model_end", {
+                session_id: req.session_id, purpose: "send_check", model: m.id, provider: m.provider,
+                ms: Math.round((performance.now() - started) * 1000) / 1000, ok: false,
+                error: error instanceof Error ? error.name : "error",
+              });
+              throw error;
+            }
+          },
+        } }),
       forcedPromptModelExtension(),
       ...(deviceless ? [] : [deviceCodemodeExtension(deviceCodemodeMode(process.env))]),
       ...(opts?.extensions ?? []),

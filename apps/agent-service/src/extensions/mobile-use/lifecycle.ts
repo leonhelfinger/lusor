@@ -54,6 +54,7 @@ export function registerLifecycle(mobile: MobileSession) {
   };
 
   pi.on("session_before_compact", async (_event, ctx) => {
+    benchTrace("compaction_start", { session_id: config.session_id });
     beginMidCompaction(ctx);
   });
 
@@ -201,6 +202,12 @@ export function registerLifecycle(mobile: MobileSession) {
   });
 
   pi.on("session_compact", async (event, ctx) => {
+    benchTrace("compaction", {
+      session_id: config.session_id, reason: event.reason ?? null,
+      tokens_before: event.compactionEntry?.tokensBefore ?? null,
+      usage_input: event.compactionEntry?.usage?.input ?? null,
+      usage_output: event.compactionEntry?.usage?.output ?? null,
+    });
     const auditedUsage = finishMidCompaction();
     if (auditedUsage.length > 0) {
       for (const entry of auditedUsage) recordUsage(entry.usage, entry.model, config.token_rate);
