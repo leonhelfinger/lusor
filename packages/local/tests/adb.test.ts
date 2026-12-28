@@ -596,6 +596,20 @@ describe("AdbDriver Unicode/Hangul typing and ClipHelper fallback", () => {
     ]);
   });
 
+  test("pastes long ASCII lines instead of paying per-character input text cost", async () => {
+    const { driver: stub, readCalls } = makeAdbStub("adb-ascii-long", "exit 0");
+    const text = "A long ASCII sentence that should paste in one action.";
+    expect(await stub.dispatch({ verb: "type", params: { text } })).toMatchObject({
+      answered: true,
+      reply: { ok: true },
+    });
+    expect(readCalls()).toEqual([
+      ["-s", "emulator-5554", "shell", "'cmd'", "'clipboard'", "'set-text'", `'${text}'`],
+      ["-s", "emulator-5554", "shell", "getprop", "ro.build.version.sdk"],
+      ["-s", "emulator-5554", "shell", "input", "keycombination", "113", "50"],
+    ]);
+  });
+
   test("types Korean Hangul, mixed Unicode, multi-line, leading dash, quotes, and emoji via cmd clipboard when supported", async () => {
     const { driver: stub, readCalls } = makeAdbStub("adb-cmd-clip-ok", "exit 0");
 

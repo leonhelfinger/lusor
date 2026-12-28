@@ -65,6 +65,8 @@ const UNSUPPORTED_SWIPE_PARAMS = ["catch_after_ms", "catch_hold_ms", "catch_back
 const SLOW_DRAG_MS = 800;
 const DEVICE_DETAILS_TIMEOUT_MS = 2_500;
 const DEVICE_DETAILS_MAX_BYTES = 1024 * 1024;
+/** Longer ASCII lines paste in one action instead of paying `input text`'s per-character cost. */
+const ASCII_PASTE_MIN_CHARS = 24;
 
 export type AndroidWindowLockState = "locked" | "unlocked" | "uncertain";
 
@@ -383,7 +385,9 @@ export class AdbDriver implements DeviceDriver {
 
   private async typeAsciiLine(line: string, signal?: AbortSignal): Promise<Step> {
     for (const arg of adbTextArgs(line)) {
-      const typed = await this.input(["text", arg], signal, DEFAULT_TIMEOUT_MS + arg.length * 50);
+      // A dropped key is better recovered by the agent's read-back than by waiting
+      // more than 10 s for one input-text call to finish.
+      const typed = await this.input(["text", arg], signal, Math.min(DEFAULT_TIMEOUT_MS + arg.length * 50, 10_000));
       if (!typed.ok) return typed;
     }
     return { ok: true };
@@ -391,7 +395,8 @@ export class AdbDriver implements DeviceDriver {
 
   private async typeText(verb: string, text: string, signal?: AbortSignal, secret = false): Promise<Step> {
     const lines = text.split(/\r?\n/);
-    if (!/[^\x00-\x7f]/.test(text)) {
+    const allShortAscii = !/[^\x00-\x7f]/.test(text) && lines.every((line) => secret || line.length < ASCII_PASTE_MIN_CHARS);
+    if (allShortAscii) {
       for (const [i, line] of lines.entries()) {
         if (i > 0) {
           const enter = await this.keys([KEYCODE_ENTER], signal);
@@ -412,7 +417,8 @@ export class AdbDriver implements DeviceDriver {
           if (!enter.ok) return enter;
         }
         if (line === "") continue;
-        if (!/[^\x00-\x7f]/.test(line)) {
+        const useClipboard = /[^\x00-\x7f]/.test(line) || (!secret && line.length >= ASCII_PASTE_MIN_CHARS);
+        if (!useClipboard) {
           const typed = await this.typeAsciiLine(line, signal);
           if (!typed.ok) return typed;
           continue;
@@ -595,7 +601,11 @@ export class AdbDriver implements DeviceDriver {
     try {
       step = await this.verb(verb, request.params ?? {}, request, signal);
     } catch (err) {
-      return { answered: false, status: 503, error: `adb: ${err instanceof Error ? err.message : String(err)}` };
+      const message = err instanceof Error ? err.message : String(err);
+      return {
+        answered: false, status: 503, error: `adb: ${message}`,
+        ...(/timed?\s*out|timeout/i.test(message) ? { failure: "timed_out" as const } : {}),
+      };
     }
     if (!step) return { answered: false, status: 501, error: `unknown verb '${request.verb}': the adb driver does not support it` };
     if (!step.ok && step.unsupported) return { answered: false, status: 501, error: step.error, unsupported: true };
