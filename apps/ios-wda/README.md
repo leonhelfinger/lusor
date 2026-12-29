@@ -27,6 +27,8 @@ Each route above also answers at `/runner/<runnerInstanceId>/<route>`. There the
 
 The runner returns HTTP 403 for routes outside this list, including WebDriver session-management routes.
 
+`POST /inputs/type` accepts an optional `typing_speed` (characters per second for synthesized text; the WDA default is 60; the secret route keeps the default). The local iOS client sends 700 for plain text unless `LUSOR_IOS_TYPING_SPEED` overrides it (`off`/`0` keeps the default). On an iPhone 16 Pro this took 200 characters from ~4.5 s to ~1.4 s with exact read-back; on the Simulator it took ~4.3 s to ~1.3 s.
+
 If the runner cannot put the accessibility timeout back after a bounded read, it retries once. Until the timeout is back, the gesture, input, list and `/nav/back` routes answer HTTP 503 `ax_timeout_unrestored` and send nothing. Each of those requests tries the restore again first.
 
 The runner serves its routes one at a time, except `/status` and `/vision/screenshot`, which answer while another route runs, on any connection. A screenshot still waits for an accessibility read already in progress, because XCTest handles both requests in turn.

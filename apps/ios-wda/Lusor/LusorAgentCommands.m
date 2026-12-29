@@ -624,6 +624,7 @@ static const double LusorSwipeCatchHoldDefaultMs = 150.;
   NSString *rect = [self optionalStringParam:@[@"rect"] from:request.arguments];
   BOOL clear = [self optionalBoolParam:@[@"clear"] from:request.arguments defaultValue:NO];
   BOOL reuseFocus = [self reuseFocusRequested:request];
+  NSUInteger typingSpeed = [self optionalUnsignedParam:@[@"typing_speed", @"typingSpeed"] from:request.arguments defaultValue:0];
 
   if (![LusorDenylistFFI validateVerb:@"type" error:&error]
       || ![LusorDenylistFFI validateText:text error:&error]) {
@@ -699,6 +700,15 @@ static const double LusorSwipeCatchHoldDefaultMs = 150.;
       return refused;
     }
   }
+  // Optional fast typing: callers may pass typing_speed (the WDA default is
+  // 60 chars/s). Verified on iPhone 16 Pro: 200 chars drop from ~4.5 s to
+  // ~1.4 s at 700 with exact read-back; secrets use their own route and are
+  // untouched.
+  NSUInteger previousTypingFrequency = FBConfiguration.sharedInstance.maxTypingFrequency;
+  if (typingSpeed > 0) {
+    FBConfiguration.sharedInstance.maxTypingFrequency = typingSpeed;
+  }
+  @try {
   while (offset < text.length) {
     // An app can hang on the text typed so far; the next chunk's
     // focus check would wait on it, so check before every later chunk.
@@ -723,6 +733,11 @@ static const double LusorSwipeCatchHoldDefaultMs = 150.;
                                      statusCode:400];
     }
     offset = NSMaxRange(chunk);
+  }
+  } @finally {
+    if (typingSpeed > 0) {
+      FBConfiguration.sharedInstance.maxTypingFrequency = previousTypingFrequency;
+    }
   }
   return [LusorJSONPayload okWithMessage:@"entered text"];
 }

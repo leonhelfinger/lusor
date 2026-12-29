@@ -370,7 +370,7 @@ describe("hybrid-to-tree downgrade active tool filtering", () => {
       const harness = await setupHybridSession();
       const beforeDowngrade = await harness.emitBeforeAgentStart();
       expect(beforeDowngrade.systemPrompt).toContain("check_image({images,checks,progress}):");
-      expect(beforeDowngrade.systemPrompt).toContain("Verbs on `phone`: snapshot, screenshot, tap, longTap, type, press, back, home, scroll, swipe, open, wait, text, visible, count, scrape and crawl.");
+      expect(beforeDowngrade.systemPrompt).toContain("Verbs on `phone`: snapshot, screenshot, tap, longTap, type, press, back, home, scroll, swipe, open, goto, wait, text, visible, count, scrape and crawl.");
 
       const progress = { cursor: { next: "read screen" }, list: [] };
       await harness.tools.get("screenshot")!.execute("call-1", { progress }, undefined, undefined, {} as never);
@@ -381,7 +381,7 @@ describe("hybrid-to-tree downgrade active tool filtering", () => {
       expect(afterDowngrade.systemPrompt).not.toContain("watch_video({maxSeconds?");
       expect(afterDowngrade.systemPrompt).not.toContain("phone_screenshot");
       expect(afterDowngrade.systemPrompt).not.toContain("snapshot, screenshot, tap");
-      expect(afterDowngrade.systemPrompt).toContain("Verbs on `phone`: snapshot, tap, longTap, type, press, back, home, scroll, swipe, open, wait, text, visible, count, scrape and crawl.");
+      expect(afterDowngrade.systemPrompt).toContain("Verbs on `phone`: snapshot, tap, longTap, type, press, back, home, scroll, swipe, open, goto, wait, text, visible, count, scrape and crawl.");
     });
   });
 });
@@ -407,7 +407,7 @@ describe("tree read mode startup tool roster and prompt", () => {
         expect(startTurn.systemPrompt).toBeDefined();
         expect(startTurn.systemPrompt).toContain("codemode({code}):");
         expect(startTurn.systemPrompt).toContain("phone_snapshot({options?, full?}):");
-        expect(startTurn.systemPrompt).toContain("Verbs on `phone`: snapshot, tap, longTap, type, press, back, home, scroll, swipe, open, wait, text, visible, count, scrape and crawl.");
+        expect(startTurn.systemPrompt).toContain("Verbs on `phone`: snapshot, tap, longTap, type, press, back, home, scroll, swipe, open, goto, wait, text, visible, count, scrape and crawl.");
         expect(startTurn.systemPrompt).not.toContain("check_image({images,checks,progress}):");
         expect(startTurn.systemPrompt).not.toContain("watch_video({maxSeconds?");
         expect(startTurn.systemPrompt).not.toContain("phone_screenshot");
@@ -449,14 +449,14 @@ describe("tree read mode startup tool roster and prompt", () => {
       const withPictures = assembleSystemPrompt(config, false, null, "", true, false);
       expect(withPictures).toContain("check_image({images,checks,progress}):");
       expect(withPictures).toContain("watch_video({maxSeconds?");
-      expect(withPictures).toContain("Verbs on `phone`: snapshot, screenshot, tap, longTap, type, press, back, home, scroll, swipe, open, wait, text, visible, count, scrape and crawl.");
+      expect(withPictures).toContain("Verbs on `phone`: snapshot, screenshot, tap, longTap, type, press, back, home, scroll, swipe, open, goto, wait, text, visible, count, scrape and crawl.");
 
       const withoutPictures = assembleSystemPrompt(config, false, null, "", true, true);
       expect(withoutPictures).not.toContain("check_image({images,checks,progress}):");
       expect(withoutPictures).not.toContain("watch_video({maxSeconds?");
       expect(withoutPictures).not.toContain("phone_screenshot");
       expect(withoutPictures).not.toContain("snapshot, screenshot, tap");
-      expect(withoutPictures).toContain("Verbs on `phone`: snapshot, tap, longTap, type, press, back, home, scroll, swipe, open, wait, text, visible, count, scrape and crawl.");
+      expect(withoutPictures).toContain("Verbs on `phone`: snapshot, tap, longTap, type, press, back, home, scroll, swipe, open, goto, wait, text, visible, count, scrape and crawl.");
       expect(withoutPictures).toContain("codemode({code}):");
       expect(withoutPictures).toContain("phone_snapshot({options?, full?}):");
       expect(withoutPictures).toContain("done({summary,schema?,rows,evidence,progress}):");

@@ -26,7 +26,6 @@ const REMOVED_PLAYWRIGHT_MEMBERS = [
   "getByRef",
   "click",
   "fill",
-  "goto",
   "goBack",
   "pressHome",
   "waitForTimeout",
@@ -272,10 +271,15 @@ describe("AGENT_PHONE_PRELUDE via withDeviceScriptPrelude", () => {
         await phone.press("Enter", { timeout: 1200 });
         await phone.press("Search", "e2", { timeout: 1500 });
         await phone.press("Search", { id: "com.example:id/q" }, { timeout: 1500, irreversible: true });
+        await phone.press({ key: "Enter" });
+        await phone.press({ key: "Enter", timeout: 1200 });
+        await phone.goto(["General", "About"]);
+        await phone.goto({ route: ["General", "About"], timeout: 2500 });
         await phone.back();
         await phone.home();
         await phone.scroll("down");
         await phone.wait(500);
+        await phone.wait({ ms: 250 });
         await phone.wait({ text: "Loaded" }, { scroll: true, timeout: 2000 });
         await phone.wait({ id: "com.example:id/spinner" }, { state: "gone", timeout: 3000 });
         await phone.wait("e1", { state: "gone" });
@@ -319,10 +323,15 @@ describe("AGENT_PHONE_PRELUDE via withDeviceScriptPrelude", () => {
       { tool: "phone_press", args: { key: "Enter", timeout: 1200 } },
       { tool: "phone_press", args: { key: "Search", selector: { ref: "e2" }, timeout: 1500 } },
       { tool: "phone_press", args: { key: "Search", selector: { res: "com.example:id/q" }, timeout: 1500, irreversible: true } },
+      { tool: "phone_press", args: { key: "Enter" } },
+      { tool: "phone_press", args: { key: "Enter", timeout: 1200 } },
+      { tool: "phone_goto", args: { route: ["General", "About"] } },
+      { tool: "phone_goto", args: { route: ["General", "About"], timeout: 2500 } },
       { tool: "phone_back", args: {} },
       { tool: "phone_home", args: {} },
       { tool: "phone_scroll", args: { direction: "down" } },
       { tool: "phone_wait", args: { ms: 500 } },
+      { tool: "phone_wait", args: { ms: 250 } },
       { tool: "phone_wait", args: { selector: { text: "Loaded" }, state: "visible", scroll: true, timeout: 2000 } },
       { tool: "phone_wait", args: { selector: { res: "com.example:id/spinner" }, state: "gone", timeout: 3000 } },
       { tool: "phone_visible", args: { selector: { ref: "e1" } } },

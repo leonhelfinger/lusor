@@ -260,14 +260,27 @@ function dragBody(p: Params): Body {
 
 const nonEmpty = (v: unknown): string => (typeof v === "string" ? v.trim() : "");
 
+function iosTypingSpeed(): number | undefined {
+  const raw = process.env.LUSOR_IOS_TYPING_SPEED?.trim();
+  if (raw === undefined || raw === "") return 700;
+  if (["0", "false", "off"].includes(raw.toLowerCase())) return undefined;
+  const n = Number.parseInt(raw, 10);
+  return Number.isFinite(n) && n > 0 ? n : 700;
+}
+
 function typeBody(verb: string, p: Params, requestSessionId: string | undefined): { path: string; body: Body } {
   if (typeof p.text !== "string") throw missing("text");
-  const base = { rect: explicitRect(p) ?? "", text: p.text, clear: p.clear === true };
+  const typingSpeed = finite(p.typing_speed) ? p.typing_speed : iosTypingSpeed();
+  const base = {
+    rect: explicitRect(p) ?? "", text: p.text, clear: p.clear === true,
+    ...(typingSpeed !== undefined && typingSpeed > 0 ? { typing_speed: typingSpeed } : {}),
+  };
   if (verb === "type_secret" || secretFlag(p.secret)) {
     const sessionId = nonEmpty(requestSessionId) || nonEmpty(p.session_id);
     if (sessionId === "") throw missing("session_id");
     const expect = typeof p.expect_bundle_id === "string" && p.expect_bundle_id !== "" ? { expect_bundle_id: p.expect_bundle_id } : {};
-    return { path: "/inputs/secret", body: { ...base, ...expect, session_id: sessionId } };
+    const { typing_speed: _typingSpeed, ...secret } = base;
+    return { path: "/inputs/secret", body: { ...secret, ...expect, session_id: sessionId } };
   }
   return { path: "/inputs/type", body: base };
 }

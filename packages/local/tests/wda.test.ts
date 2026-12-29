@@ -100,10 +100,19 @@ describe("WdaDriver inputs", () => {
     await send("type_secret", { text: "hunter2" });
     await driver.dispatch({ verb: "type", params: { text: "pin", secret: true, session_id: " s2 " } });
     expect(sent.map((s) => [s.path, s.body])).toEqual([
-      ["/inputs/type", { rect: "{{10,20},{100,40}}", text: "hello", clear: true }],
+      ["/inputs/type", { rect: "{{10,20},{100,40}}", text: "hello", clear: true, typing_speed: 700 }],
       ["/inputs/secret", { rect: "", text: "open sesame", clear: false, expect_bundle_id: "com.example.app", session_id: "s1" }],
       ["/inputs/secret", { rect: "", text: "hunter2", clear: false, session_id: "s1" }],
       ["/inputs/secret", { rect: "", text: "pin", clear: false, session_id: "s2" }],
+    ]);
+  });
+
+  test("forwards an explicit typing_speed and keeps secrets at the default cadence", async () => {
+    await send("type", { text: "hello", clear: true, typing_speed: 300 });
+    await driver.dispatch({ verb: "type", params: { text: "hunter2", secret: true, session_id: "s1", typing_speed: 300 } });
+    expect(sent.map((s) => [s.path, s.body])).toEqual([
+      ["/inputs/type", { rect: "", text: "hello", clear: true, typing_speed: 300 }],
+      ["/inputs/secret", { rect: "", text: "hunter2", clear: false, session_id: "s1" }],
     ]);
   });
 

@@ -81,6 +81,8 @@ npx lusor-ai run "Text Anna I'm on my way" --skill ./google-messages
 
 A wrong path, a `SKILL.md` that cannot be loaded, or a skill for another platform stops the command with exit code 2 before the run starts.
 
+When a local `run` starts, the runner reads the initial screen before the first model request. If the foreground app matches an installed app skill (by `bundle_id`/`app_package`, app display name, or a skill keyword in the task), that skill's `SKILL.md` is included with the initial screen under `APP SKILL ALREADY LOADED`, so the model does not need a separate `read` turn for it. Other skills and reference files are still loaded with `read({path})`.
+
 Leave out `--device` when only one phone is connected. Always inspect the returned snapshot elements before tapping a ref so you do not act on an unintended control on another phone, and end the interact session with `--stop` when done.
 
 ## Local iPhone setup (`--wda-url`)
@@ -141,6 +143,7 @@ Set `LUSOR_API_URL` to target a different API origin, and `LUSOR_USER_AGENT` if 
 ## Read modes, recordings, and exit codes
 
 - **Read modes (`--read`).** Local runs default to `--read tree` (UI tree only). `--read hybrid` sends both the UI tree and screenshots to your configured model, and `--read screen` sends screenshots only; both require a vision-capable model.
+- **iOS fast typing.** On an iPhone or iOS Simulator, plain text is synthesized at 700 chars/s instead of the WDA default 60 (`LUSOR_IOS_TYPING_SPEED` overrides; `off` restores the default). Secrets keep the default cadence. This requires the matching `apps/ios-wda` runner; older runners ignore the extra request field and keep typing at 60.
 - **Artifacts and `--record`.** Local commands save screen trees and `interact` state under `./lusor-artifacts/sessions/<session id>/` (override with `--artifacts <dir>`). Pass `--record` on local `run`, `scrape`, `crawl`, or the first `interact` turn to save `recording.mp4` and `steps.json` locally. Recording files stay on your computer and are never uploaded to Lusor, while your configured model, vision, and transcription providers receive the screen data, frames, and audio you send them.
 - **Custom model config.** Local runs read model and thinking defaults from `config.toml`. Set `MOBILE_USE_CONFIG_PATH` to point at your own TOML file.
 - **Exit codes.** `0` means the command completed, `1` means the run failed, and `2` means the request was refused before running. Failure JSON puts `<code>: <detail>` in `error`.
